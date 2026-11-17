@@ -179,7 +179,8 @@ AGG_KO = {"mean": "평균", "max": "최댓값", "min": "최솟값", "sum": "합�
 
 
 def format_result(filename: str, res: dict) -> str:
-    cond = ", ".join(f"{f['column']} {f.get('op', '==')} {f['value']}" for f in res["filters"]) or "전체 행"
+    cond = ", ".join(f"{f['column']}={f['value']}" if f.get("op", "==") == "==" else f"{f['column']} {f['op']} {f['value']}"
+                     for f in res["filters"]) or "전체 행"
     v = res["value"]
     vs = ", ".join(f"{x:g}" for x in v) if isinstance(v, list) else (f"{v:.4g}" if isinstance(v, float) else str(v))
-    return f"{filename}에서 조건({cond})에 해당하는 {res['n']}개 행의 ‘{res['target']}’ {AGG_KO.get(res['agg'], res['agg'])}은(는) {vs}입니다."
+    return f"{filename}에서 {cond}인 {res['n']}개 행의 ‘{res['target']}’ {AGG_KO.get(res['agg'], res['agg'])}은(는) {vs}입니다."

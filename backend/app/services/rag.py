@@ -61,7 +61,7 @@ def _link(c: Chunk) -> str:
 
 def _citation(n: int, c: Chunk) -> dict:
     return {"n": n, "source_type": c.source_type, "source_id": c.source_id, "project_id": c.project_id,
-            "label": _label(c), "snippet": c.text[:300], "meta": c.meta, "link": _link(c)}
+            "label": _label(c), "snippet": c.text[:600], "meta": c.meta, "link": _link(c)}
 
 
 def retrieve(db, question: str, project_id: int | None = None, date_range=None, top_k: int = 6) -> list[dict]:
@@ -196,10 +196,10 @@ def answer(db, question: str, project_id: int | None = None, history: list[dict]
         lines = []
         if numeric:
             lines.append(f"{numeric['text']} [1]")
-        ev = [c for c in citations if not (numeric and c["n"] == 1)][:3]
+        ev = [c for c in citations if not (numeric and c["n"] == 1)][: 1 if numeric else 3]
         if ev:
             lines.append("관련 기록:")
-            lines += [f"- {c['snippet'][:200].strip()} [{c['n']}]" for c in ev]
+            lines += [f"- {_excerpt(c['snippet'], question)} [{c['n']}]" for c in ev]
         shown = {1} if numeric else set()
         shown |= {c["n"] for c in ev}
         return {"answer": "\n".join(lines), "citations": [c for c in citations if c["n"] in shown], "meta": meta}
@@ -220,6 +220,19 @@ def answer(db, question: str, project_id: int | None = None, history: list[dict]
         return {"answer": NOT_FOUND, "citations": [], "meta": meta}
     used = {int(x) for x in re.findall(r"\[(\d+)\]", text)}
     return {"answer": text, "citations": [c for c in citations if c["n"] in used] or citations[:3], "meta": meta}
+
+
+def _excerpt(text: str, question: str, width: int = 160) -> str:
+    """질문 낱말이 가장 많이 겹치는 줄을 중심으로 짧게 발췌한다."""
+    from ..core.search import content_terms
+
+    terms = content_terms(question)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    best = max(range(len(lines)), key=lambda i: sum(t in lines[i].lower() for t in terms))
+    out = lines[best] if best == 0 else f"{lines[0]} … {lines[best]}"
+    return out[:width] + ("…" if len(out) > width else "")
 
 
 def _full_text(c: dict, sendable: list[dict], numeric) -> str:

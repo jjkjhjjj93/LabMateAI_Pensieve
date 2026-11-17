@@ -1,0 +1,43 @@
+/* 디자인 토큰 — 색상은 이 파일 한 곳에서만 관리한다.
+   주조색 진홍(Crimson)은 고려대학교 상징색 기준값이며, 공식 BI 가이드 값이 확정되면 --color-primary 만 바꾸면 된다.
+   흰색 텍스트 대비: #841B2D 위 약 9.6:1 (WCAG AA 4.5:1 이상). */
+:root {
+  --color-primary: #841b2d;
+  --color-primary-hover: #5e1220;
+  --color-primary-soft: #f6ecee;
+  --color-on-primary: #ffffff;
+  --color-on-primary-muted: #ecd3d8;   /* 진홍 위 보조 텍스트 (대비 약 6.9:1) */
+
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #faf7f8;
+  --color-text: #2b2b2b;
+  --color-text-muted: #6b6164;         /* 흰 배경 대비 약 5.9:1 */
+  --color-border: #e5dadd;
+  --color-border-strong: #c9b8bd;
+
+  /* 상태색: 채도를 낮춰 진홍과 충돌하지 않게 한다 */
+  --color-success: #3f6b56;
+  --color-success-soft: #edf3ef;
+  --color-warning: #7d6222;
+  --color-warning-soft: #f7f1e1;
+  --color-info: #3d5a73;
+  --color-info-soft: #edf1f5;
+  --color-danger: #7a2f1d;
+  --color-danger-soft: #f7ece8;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed: 64px;
+  --font: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow: 0 1px 2px rgba(43, 43, 43, 0.06);
+  --focus-ring: 0 0 0 3px rgba(132, 27, 45, 0.35);
+}
