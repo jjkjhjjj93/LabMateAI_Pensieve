@@ -1,0 +1,40 @@
+{"id": 1, "type": "retrieval", "question": "CZA-1 촉매의 소성 온도는?", "source": "촉매 합성", "text": "350 °C"}
+{"id": 2, "type": "retrieval", "question": "공침법 전구체 몰비는 어떻게 했지?", "source": "촉매 합성", "text": "6:3:1"}
+{"id": 3, "type": "retrieval", "question": "촉매 합성 수득량은 얼마였나?", "source": "촉매 합성", "text": "4.2 g"}
+{"id": 4, "type": "retrieval", "question": "침전 pH와 숙성 시간은?", "source": "촉매 합성", "text": "pH 7.0"}
+{"id": 5, "type": "retrieval", "question": "스크리닝에서 GHSV 조건은?", "source": "반응 조건 스크리닝", "text": "6000"}
+{"id": 6, "type": "retrieval", "question": "C 조건은 왜 수율이 떨어졌나?", "source": "반응 조건 스크리닝", "text": "CO 선택도"}
+{"id": 7, "type": "retrieval", "question": "50시간 연속 운전 후 CO2 전환율은 어떻게 변했나?", "source": "촉매 비활성화", "text": "14%"}
+{"id": 8, "type": "retrieval", "question": "촉매 비활성화의 원인은 무엇으로 추정했나?", "source": "촉매 비활성화", "text": "소결"}
+{"id": 9, "type": "retrieval", "question": "사용 후 촉매의 Cu 결정 크기는?", "source": "촉매 비활성화", "text": "13 nm"}
+{"id": 10, "type": "retrieval", "question": "교수님 피드백 내용은?", "source": "랩미팅", "text": "In2O3"}
+{"id": 11, "type": "retrieval", "question": "비활성화 데이터는 몇 시간까지 연장하기로 했나?", "source": "랩미팅", "text": "100시간"}
+{"id": 12, "type": "retrieval", "question": "PFSA 막 건조 조건은?", "source": "PFSA 막 캐스팅", "text": "80 °C, 12시간"}
+{"id": 13, "type": "retrieval", "question": "캐스팅한 막의 최종 두께는?", "source": "PFSA 막 캐스팅", "text": "25 μm"}
+{"id": 14, "type": "retrieval", "question": "OCV 유지 시험의 불소 방출률은?", "source": "가속 열화 시험", "text": "1.8"}
+{"id": 15, "type": "retrieval", "question": "수소 투과 전류는 어떻게 변했나?", "source": "가속 열화 시험", "text": "5.6"}
+{"id": 16, "type": "retrieval", "question": "라디칼 포착제로 무엇을 검토하나?", "source": "가속 열화 시험", "text": "CeO2"}
+{"id": 17, "type": "retrieval", "question": "GC 오븐 승온 조건은?", "source": "GC_분석_프로토콜.pdf p.1", "text": "180 °C"}
+{"id": 18, "type": "retrieval", "question": "GC 운반 기체와 유량은?", "source": "GC_분석_프로토콜.pdf p.1", "text": "헬륨"}
+{"id": 19, "type": "retrieval", "question": "검량선의 결정계수 기준은?", "source": "GC_분석_프로토콜.pdf p.2", "text": "0.999"}
+{"id": 20, "type": "retrieval", "question": "반응기 출구 배관은 몇 도로 가열하나?", "source": "GC_분석_프로토콜.pdf p.2", "text": "150 °C"}
+{"id": 21, "type": "retrieval", "question": "메탄올 수율은 코드에서 어떻게 계산하나?", "source": "gc_analysis.py", "text": "전환율 * 선택도"}
+{"id": 22, "type": "retrieval", "question": "내부 표준물질 보정 코드는 어디에 있나?", "source": "gc_analysis.py", "text": "내부 표준물질"}
+{"id": 23, "type": "date", "question": "지난달 스크리닝 실험의 조건을 알려줘", "source": "반응 조건 스크리닝", "text": "240 °C", "date_filter": ["2026-10-01", "2026-10-31"]}
+{"id": 24, "type": "date", "question": "9월 합성 기록에서 소성 시간은?", "source": "촉매 합성", "text": "4시간", "date_filter": ["2026-09-01", "2026-09-30"]}
+{"id": 25, "type": "date", "question": "이번 달 랩미팅에서 주문하기로 한 것은?", "source": "랩미팅", "text": "In2O3 전구체", "date_filter": ["2026-11-01", "2026-11-30"]}
+{"id": 26, "type": "date", "question": "6월에 측정한 이온전도도 결과는?", "source": "이온전도도 측정", "text": "0.092", "date_filter": ["2026-06-01", "2026-06-30"]}
+{"id": 27, "type": "date", "question": "7월 가속 열화 시험의 온도와 습도는?", "source": "가속 열화 시험", "text": "90 °C", "date_filter": ["2026-07-01", "2026-07-31"]}
+{"id": 28, "type": "date", "question": "2026년 5월 막 제조에서 열처리 조건은?", "source": "PFSA 막 캐스팅", "text": "140 °C", "date_filter": ["2026-05-01", "2026-05-31"]}
+{"id": 29, "type": "numeric", "question": "A 조건의 평균 수율은?", "source": "screening_results.csv", "value": 6.1}
+{"id": 30, "type": "numeric", "question": "B 조건의 평균 수율은 얼마인가?", "source": "screening_results.csv", "value": 9.1}
+{"id": 31, "type": "numeric", "question": "C 조건의 최대 전환율은?", "source": "screening_results.csv", "value": 18.2}
+{"id": 32, "type": "numeric", "question": "스크리닝에서 최대 수율은 얼마?", "source": "screening_results.csv", "value": 9.3}
+{"id": 33, "type": "numeric", "question": "B 조건 수율의 합계는?", "source": "screening_results.csv", "value": 27.3}
+{"id": 34, "type": "numeric", "question": "M-1 샘플의 습도 95에서 이온전도도 값은?", "source": "conductivity.xlsx", "value": 0.092}
+{"id": 35, "type": "numeric", "question": "M-2 샘플의 평균 이온전도도는?", "source": "conductivity.xlsx", "value": 0.056}
+{"id": 36, "type": "not_found", "question": "양자 컴퓨터 큐비트 개수는?"}
+{"id": 37, "type": "not_found", "question": "라만 분광 측정 결과는?"}
+{"id": 38, "type": "not_found", "question": "지난주 주가 변동은 어땠나?"}
+{"id": 39, "type": "not_found", "question": "2월에 한 실험은 무엇이었나?"}
+{"id": 40, "type": "not_found", "question": "CZA-1 촉매의 소성 온도는?", "project": "고분자 전해질 막 내구성"}

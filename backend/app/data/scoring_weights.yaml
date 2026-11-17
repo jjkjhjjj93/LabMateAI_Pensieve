@@ -1,0 +1,19 @@
+# 추천 점수 가중치. 수정 후 서버를 다시 시작하면 적용됩니다.
+# score = keyword·키워드 일치도 + embedding·좋아요 논문 임베딩 유사도 + profile·프로필 일치도 − dislike_penalty·관심없음 패널티
+cold_start_threshold: 10      # 피드백이 이 건수 미만이면 콜드 스타트(키워드 우선)
+cold_start:
+  keyword: 1.0
+  embedding: 0.15
+  profile: 0.1
+  dislike_penalty: 0.3
+warm:
+  keyword: 0.4
+  embedding: 0.3
+  profile: 0.3
+  dislike_penalty: 0.4
+keyword_weight:               # 키워드 가중치(높음/보통/낮음)
+  high: 2.0
+  normal: 1.0
+  low: 0.5
+top_n: 10                     # 좋아요 비율을 기록할 상위 N
+summarize_top: 15             # 수집 후 자동 요약할 상위 문헌 수

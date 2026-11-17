@@ -1,0 +1,692 @@
+{
+ "version": 1,
+ "description": "관심 연구 영역 키워드 사전. 대분류 > 중분류 > 키워드. 자유롭게 편집할 수 있습니다.",
+ "categories": [
+  {
+   "name": "공학",
+   "subcategories": [
+    {
+     "name": "화학공학",
+     "keywords": [
+      {
+       "term": "catalysis",
+       "term_ko": "촉매"
+      },
+      {
+       "term": "reaction engineering",
+       "term_ko": "반응공학"
+      },
+      {
+       "term": "process simulation",
+       "term_ko": "공정 모사"
+      },
+      {
+       "term": "separation process",
+       "term_ko": "분리 공정"
+      },
+      {
+       "term": "membrane",
+       "term_ko": "분리막"
+      },
+      {
+       "term": "heat transfer",
+       "term_ko": "열전달"
+      },
+      {
+       "term": "process optimization",
+       "term_ko": "공정 최적화"
+      }
+     ]
+    },
+    {
+     "name": "기계공학",
+     "keywords": [
+      {
+       "term": "computational fluid dynamics",
+       "term_ko": "전산유체역학"
+      },
+      {
+       "term": "finite element analysis",
+       "term_ko": "유한요소해석"
+      },
+      {
+       "term": "additive manufacturing",
+       "term_ko": "적층 제조"
+      },
+      {
+       "term": "tribology",
+       "term_ko": "마찰학"
+      },
+      {
+       "term": "robotics",
+       "term_ko": "로봇공학"
+      },
+      {
+       "term": "thermodynamics",
+       "term_ko": "열역학"
+      }
+     ]
+    },
+    {
+     "name": "에너지공학",
+     "keywords": [
+      {
+       "term": "battery",
+       "term_ko": "이차전지"
+      },
+      {
+       "term": "fuel cell",
+       "term_ko": "연료전지"
+      },
+      {
+       "term": "hydrogen production",
+       "term_ko": "수소 생산"
+      },
+      {
+       "term": "solar cell",
+       "term_ko": "태양전지"
+      },
+      {
+       "term": "carbon capture",
+       "term_ko": "탄소 포집"
+      },
+      {
+       "term": "energy storage",
+       "term_ko": "에너지 저장"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "화학",
+   "subcategories": [
+    {
+     "name": "유기화학",
+     "keywords": [
+      {
+       "term": "organic synthesis",
+       "term_ko": "유기 합성"
+      },
+      {
+       "term": "asymmetric catalysis",
+       "term_ko": "비대칭 촉매"
+      },
+      {
+       "term": "C-H activation",
+       "term_ko": "C-H 활성화"
+      },
+      {
+       "term": "photoredox catalysis",
+       "term_ko": "광산화환원 촉매"
+      },
+      {
+       "term": "total synthesis",
+       "term_ko": "전합성"
+      }
+     ]
+    },
+    {
+     "name": "무기·물리화학",
+     "keywords": [
+      {
+       "term": "coordination chemistry",
+       "term_ko": "배위화학"
+      },
+      {
+       "term": "metal-organic framework",
+       "term_ko": "금속유기골격체"
+      },
+      {
+       "term": "electrochemistry",
+       "term_ko": "전기화학"
+      },
+      {
+       "term": "spectroscopy",
+       "term_ko": "분광학"
+      },
+      {
+       "term": "density functional theory",
+       "term_ko": "밀도범함수이론"
+      },
+      {
+       "term": "reaction kinetics",
+       "term_ko": "반응 속도론"
+      }
+     ]
+    },
+    {
+     "name": "분석화학",
+     "keywords": [
+      {
+       "term": "mass spectrometry",
+       "term_ko": "질량분석"
+      },
+      {
+       "term": "chromatography",
+       "term_ko": "크로마토그래피"
+      },
+      {
+       "term": "NMR spectroscopy",
+       "term_ko": "핵자기공명 분광"
+      },
+      {
+       "term": "biosensor",
+       "term_ko": "바이오센서"
+      },
+      {
+       "term": "electroanalysis",
+       "term_ko": "전기분석"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "재료",
+   "subcategories": [
+    {
+     "name": "나노재료",
+     "keywords": [
+      {
+       "term": "nanoparticle",
+       "term_ko": "나노입자"
+      },
+      {
+       "term": "graphene",
+       "term_ko": "그래핀"
+      },
+      {
+       "term": "quantum dot",
+       "term_ko": "양자점"
+      },
+      {
+       "term": "two-dimensional materials",
+       "term_ko": "2차원 소재"
+      },
+      {
+       "term": "carbon nanotube",
+       "term_ko": "탄소나노튜브"
+      }
+     ]
+    },
+    {
+     "name": "고분자",
+     "keywords": [
+      {
+       "term": "polymer synthesis",
+       "term_ko": "고분자 합성"
+      },
+      {
+       "term": "polymer electrolyte",
+       "term_ko": "고분자 전해질"
+      },
+      {
+       "term": "hydrogel",
+       "term_ko": "하이드로젤"
+      },
+      {
+       "term": "biodegradable polymer",
+       "term_ko": "생분해성 고분자"
+      },
+      {
+       "term": "block copolymer",
+       "term_ko": "블록 공중합체"
+      }
+     ]
+    },
+    {
+     "name": "금속·세라믹",
+     "keywords": [
+      {
+       "term": "high-entropy alloy",
+       "term_ko": "고엔트로피 합금"
+      },
+      {
+       "term": "perovskite",
+       "term_ko": "페로브스카이트"
+      },
+      {
+       "term": "thin film",
+       "term_ko": "박막"
+      },
+      {
+       "term": "corrosion",
+       "term_ko": "부식"
+      },
+      {
+       "term": "solid electrolyte",
+       "term_ko": "고체 전해질"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "생명과학",
+   "subcategories": [
+    {
+     "name": "분자생물학",
+     "keywords": [
+      {
+       "term": "CRISPR",
+       "term_ko": "유전자 가위"
+      },
+      {
+       "term": "gene expression",
+       "term_ko": "유전자 발현"
+      },
+      {
+       "term": "protein structure",
+       "term_ko": "단백질 구조"
+      },
+      {
+       "term": "RNA sequencing",
+       "term_ko": "RNA 시퀀싱"
+      },
+      {
+       "term": "epigenetics",
+       "term_ko": "후성유전학"
+      }
+     ]
+    },
+    {
+     "name": "세포·미생물",
+     "keywords": [
+      {
+       "term": "stem cell",
+       "term_ko": "줄기세포"
+      },
+      {
+       "term": "microbiome",
+       "term_ko": "마이크로바이옴"
+      },
+      {
+       "term": "cell signaling",
+       "term_ko": "세포 신호전달"
+      },
+      {
+       "term": "synthetic biology",
+       "term_ko": "합성생물학"
+      },
+      {
+       "term": "metabolic engineering",
+       "term_ko": "대사공학"
+      }
+     ]
+    },
+    {
+     "name": "생물정보학",
+     "keywords": [
+      {
+       "term": "genomics",
+       "term_ko": "유전체학"
+      },
+      {
+       "term": "proteomics",
+       "term_ko": "단백질체학"
+      },
+      {
+       "term": "single-cell analysis",
+       "term_ko": "단일세포 분석"
+      },
+      {
+       "term": "protein structure prediction",
+       "term_ko": "단백질 구조 예측"
+      },
+      {
+       "term": "phylogenetics",
+       "term_ko": "계통학"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "의약학",
+   "subcategories": [
+    {
+     "name": "약학",
+     "keywords": [
+      {
+       "term": "drug delivery",
+       "term_ko": "약물 전달"
+      },
+      {
+       "term": "drug discovery",
+       "term_ko": "신약 개발"
+      },
+      {
+       "term": "pharmacokinetics",
+       "term_ko": "약동학"
+      },
+      {
+       "term": "antibody",
+       "term_ko": "항체"
+      },
+      {
+       "term": "mRNA vaccine",
+       "term_ko": "mRNA 백신"
+      }
+     ]
+    },
+    {
+     "name": "의공학",
+     "keywords": [
+      {
+       "term": "tissue engineering",
+       "term_ko": "조직공학"
+      },
+      {
+       "term": "medical imaging",
+       "term_ko": "의료 영상"
+      },
+      {
+       "term": "biomaterials",
+       "term_ko": "생체재료"
+      },
+      {
+       "term": "wearable sensor",
+       "term_ko": "웨어러블 센서"
+      },
+      {
+       "term": "organ-on-a-chip",
+       "term_ko": "장기 칩"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "환경",
+   "subcategories": [
+    {
+     "name": "환경공학",
+     "keywords": [
+      {
+       "term": "water treatment",
+       "term_ko": "수처리"
+      },
+      {
+       "term": "wastewater",
+       "term_ko": "폐수"
+      },
+      {
+       "term": "air pollution",
+       "term_ko": "대기오염"
+      },
+      {
+       "term": "microplastics",
+       "term_ko": "미세플라스틱"
+      },
+      {
+       "term": "adsorption",
+       "term_ko": "흡착"
+      },
+      {
+       "term": "photocatalysis",
+       "term_ko": "광촉매"
+      }
+     ]
+    },
+    {
+     "name": "기후·지구",
+     "keywords": [
+      {
+       "term": "climate change",
+       "term_ko": "기후변화"
+      },
+      {
+       "term": "carbon neutrality",
+       "term_ko": "탄소중립"
+      },
+      {
+       "term": "life cycle assessment",
+       "term_ko": "전과정평가"
+      },
+      {
+       "term": "greenhouse gas",
+       "term_ko": "온실가스"
+      },
+      {
+       "term": "remote sensing",
+       "term_ko": "원격탐사"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "전기전자",
+   "subcategories": [
+    {
+     "name": "반도체·소자",
+     "keywords": [
+      {
+       "term": "semiconductor",
+       "term_ko": "반도체"
+      },
+      {
+       "term": "transistor",
+       "term_ko": "트랜지스터"
+      },
+      {
+       "term": "memristor",
+       "term_ko": "멤리스터"
+      },
+      {
+       "term": "OLED",
+       "term_ko": "유기발광다이오드"
+      },
+      {
+       "term": "photodetector",
+       "term_ko": "광검출기"
+      },
+      {
+       "term": "MEMS",
+       "term_ko": "미세전자기계시스템"
+      }
+     ]
+    },
+    {
+     "name": "회로·통신",
+     "keywords": [
+      {
+       "term": "integrated circuit",
+       "term_ko": "집적회로"
+      },
+      {
+       "term": "wireless communication",
+       "term_ko": "무선통신"
+      },
+      {
+       "term": "signal processing",
+       "term_ko": "신호처리"
+      },
+      {
+       "term": "power electronics",
+       "term_ko": "전력전자"
+      },
+      {
+       "term": "antenna",
+       "term_ko": "안테나"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "컴퓨터 과학",
+   "subcategories": [
+    {
+     "name": "인공지능",
+     "keywords": [
+      {
+       "term": "machine learning",
+       "term_ko": "기계학습"
+      },
+      {
+       "term": "deep learning",
+       "term_ko": "딥러닝"
+      },
+      {
+       "term": "large language model",
+       "term_ko": "대규모 언어 모델"
+      },
+      {
+       "term": "reinforcement learning",
+       "term_ko": "강화학습"
+      },
+      {
+       "term": "computer vision",
+       "term_ko": "컴퓨터 비전"
+      },
+      {
+       "term": "natural language processing",
+       "term_ko": "자연어 처리"
+      },
+      {
+       "term": "graph neural network",
+       "term_ko": "그래프 신경망"
+      }
+     ]
+    },
+    {
+     "name": "시스템·이론",
+     "keywords": [
+      {
+       "term": "distributed systems",
+       "term_ko": "분산 시스템"
+      },
+      {
+       "term": "database",
+       "term_ko": "데이터베이스"
+      },
+      {
+       "term": "computer security",
+       "term_ko": "컴퓨터 보안"
+      },
+      {
+       "term": "algorithm",
+       "term_ko": "알고리즘"
+      },
+      {
+       "term": "human-computer interaction",
+       "term_ko": "인간-컴퓨터 상호작용"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "물리",
+   "subcategories": [
+    {
+     "name": "응집물질",
+     "keywords": [
+      {
+       "term": "superconductivity",
+       "term_ko": "초전도"
+      },
+      {
+       "term": "topological insulator",
+       "term_ko": "위상 절연체"
+      },
+      {
+       "term": "spintronics",
+       "term_ko": "스핀트로닉스"
+      },
+      {
+       "term": "magnetism",
+       "term_ko": "자성"
+      },
+      {
+       "term": "phonon",
+       "term_ko": "포논"
+      }
+     ]
+    },
+    {
+     "name": "광학·양자",
+     "keywords": [
+      {
+       "term": "quantum computing",
+       "term_ko": "양자 컴퓨팅"
+      },
+      {
+       "term": "photonics",
+       "term_ko": "광자공학"
+      },
+      {
+       "term": "laser",
+       "term_ko": "레이저"
+      },
+      {
+       "term": "plasmonics",
+       "term_ko": "플라즈모닉스"
+      },
+      {
+       "term": "metamaterial",
+       "term_ko": "메타물질"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수학·통계",
+   "subcategories": [
+    {
+     "name": "응용수학",
+     "keywords": [
+      {
+       "term": "numerical analysis",
+       "term_ko": "수치해석"
+      },
+      {
+       "term": "optimization",
+       "term_ko": "최적화"
+      },
+      {
+       "term": "partial differential equation",
+       "term_ko": "편미분방정식"
+      },
+      {
+       "term": "inverse problem",
+       "term_ko": "역문제"
+      },
+      {
+       "term": "uncertainty quantification",
+       "term_ko": "불확실성 정량화"
+      }
+     ]
+    },
+    {
+     "name": "통계·데이터",
+     "keywords": [
+      {
+       "term": "Bayesian inference",
+       "term_ko": "베이즈 추론"
+      },
+      {
+       "term": "time series analysis",
+       "term_ko": "시계열 분석"
+      },
+      {
+       "term": "causal inference",
+       "term_ko": "인과 추론"
+      },
+      {
+       "term": "design of experiments",
+       "term_ko": "실험계획법"
+      },
+      {
+       "term": "meta-analysis",
+       "term_ko": "메타분석"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

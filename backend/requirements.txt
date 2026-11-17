@@ -1,0 +1,18 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+pydantic-settings>=2.4
+httpx>=0.27
+cryptography>=43
+apscheduler>=3.10,<4
+numpy>=1.26
+python-multipart>=0.0.9
+pymupdf>=1.24
+openpyxl>=3.1
+pyyaml>=6
+anthropic>=1.0
+pytest>=8
+# 선택 설치:
+#   sentence-transformers  (로컬 임베딩 모델, EMBEDDING_PROVIDER=sentence-transformers)
+#   psycopg[binary]        (PostgreSQL)
+#   boto3                  (S3 호환 스토리지)
