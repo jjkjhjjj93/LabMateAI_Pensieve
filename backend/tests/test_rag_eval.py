@@ -10,7 +10,7 @@ from tests.rag_eval import run_eval
 def test_evalset_size_and_shape():
     items = run_eval.load()
     assert len(items) >= 30
-    assert {i["type"] for i in items} == {"retrieval", "date", "numeric", "not_found"}
+    assert {i["type"] for i in items} == {"retrieval", "natural", "date", "numeric", "not_found"}
     assert all(i.get("source") and ("text" in i or "value" in i) for i in items if i["type"] != "not_found")
 
 
@@ -82,3 +82,44 @@ def test_project_scope(seeded):
     p2 = seeded.scalar(select(Project.id).where(Project.name == "고분자 전해질 막 내구성"))
     res = rag.answer(seeded, "막의 최종 두께는?", p2, today=TODAY)
     assert res["citations"] and all(c["project_id"] == p2 for c in res["citations"])
+
+
+def test_natural_questions_reach_the_llm(seeded, fake_llm):
+    """LLM 이 있으면 구어체 질문도 관련 노트를 LLM 에 넘기고, 답할 수 있는지는 LLM 이 판단한다."""
+    llm = fake_llm("CeO2는 라디칼 포착제로 첨가해 막 열화를 줄이려는 것입니다 [1].")
+    res = rag.answer(seeded, "CeO2는 왜 넣으려고 했던 거야?", today=TODAY)
+    assert llm.calls and "라디칼 포착제" in llm.calls[-1][1]
+    assert res["answer"] != rag.NOT_FOUND and "가속 열화 시험" in res["citations"][0]["label"]
+    llm.calls.clear()
+    res = rag.answer(seeded, "교수님이 랩미팅에서 뭐라고 하셨지?", today=TODAY)
+    assert llm.calls and "교수님 피드백" in llm.calls[-1][1]
+
+
+def test_unrelated_question_still_skips_llm(seeded, fake_llm):
+    llm = fake_llm("지어낸 답")
+    for q in ["양자 컴퓨터 큐비트 개수는?", "라만 분광 결과는 어땠어?", "지난주 주가 변동은 어땠나?"]:
+        assert rag.answer(seeded, q, today=TODAY)["answer"] == rag.NOT_FOUND, q
+    assert not llm.calls
+
+
+def test_not_found_lists_nearest_records_without_citing(seeded):
+    res = rag.answer(seeded, "교수님이 회식 날짜 정하셨어?", today=TODAY)
+    assert res["answer"] == rag.NOT_FOUND and res["citations"] == []
+    assert any("랩미팅" in x["label"] for x in res["meta"]["nearest"])
+
+
+def test_date_fallback_uses_only_records_mentioning_that_date(seeded):
+    # 2월에 작성된 기록이 없고 본문에 "2월"도 없으면 다른 달의 기록으로 답하지 않는다
+    assert rag.answer(seeded, "2월에 한 실험은 무엇이었나?", today=TODAY)["answer"] == rag.NOT_FOUND
+
+
+def test_date_fallback_finds_note_written_later(db):
+    from app.models import Note
+    from app.services import indexer
+
+    n = Note(title="정리 노트", note_date=TODAY, body_md="3월 실험에서 소성 온도는 400 °C 였다.")
+    db.add(n)
+    db.commit()
+    indexer.index_note(db, n)
+    res = rag.answer(db, "3월 실험 소성 온도는?", today=TODAY)
+    assert "400" in res["answer"] and any("전체 기간" in x for x in res["meta"]["notices"])

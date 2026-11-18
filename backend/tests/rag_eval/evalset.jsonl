@@ -38,3 +38,21 @@
 {"id": 38, "type": "not_found", "question": "지난주 주가 변동은 어땠나?"}
 {"id": 39, "type": "not_found", "question": "2월에 한 실험은 무엇이었나?"}
 {"id": 40, "type": "not_found", "question": "CZA-1 촉매의 소성 온도는?", "project": "고분자 전해질 막 내구성"}
+{"id": 41, "type": "natural", "question": "CZA-1 촉매 소성 온도 몇 도로 했었지?", "source": "촉매 합성", "text": "350 °C"}
+{"id": 42, "type": "natural", "question": "촉매 합성할 때 pH는 얼마로 맞췄어?", "source": "촉매 합성", "text": "pH 7.0"}
+{"id": 43, "type": "natural", "question": "공침법으로 만든 촉매 수득량이 어떻게 됐더라", "source": "촉매 합성", "text": "4.2 g"}
+{"id": 44, "type": "natural", "question": "스크리닝 실험에서 어떤 조건이 제일 좋았어?", "source": "반응 조건 스크리닝", "text": "B 조건에서 메탄올 수율이 가장 높았다"}
+{"id": 45, "type": "natural", "question": "C 조건에서 수율이 왜 떨어졌는지 기억이 안 나", "source": "반응 조건 스크리닝", "text": "CO 선택도"}
+{"id": 46, "type": "natural", "question": "50시간 운전하고 나서 Cu 크기가 얼마나 커졌어?", "source": "촉매 비활성화", "text": "13 nm"}
+{"id": 47, "type": "natural", "question": "교수님이 랩미팅에서 뭐라고 하셨지?", "source": "랩미팅", "text": "교수님 피드백"}
+{"id": 48, "type": "natural", "question": "학회 초록은 언제까지 내야 해?", "source": "랩미팅", "text": "학회 초록 제출"}
+{"id": 49, "type": "natural", "question": "PFSA 막 두께가 몇이었어?", "source": "PFSA 막 캐스팅", "text": "25 μm"}
+{"id": 50, "type": "natural", "question": "습도를 낮추면 이온전도도가 어떻게 돼?", "source": "이온전도도 측정", "text": "0.031"}
+{"id": 51, "type": "natural", "question": "OCV 시험에서 불소가 얼마나 나왔어?", "source": "가속 열화 시험", "text": "1.8"}
+{"id": 52, "type": "natural", "question": "CeO2는 왜 넣으려고 했던 거야?", "source": "가속 열화 시험", "text": "라디칼 포착제"}
+{"id": 53, "type": "natural", "question": "메탄올이 배관에서 응축 안 되게 하려면?", "source": "GC_분석_프로토콜.pdf p.2", "text": "150 °C"}
+{"id": 54, "type": "natural", "question": "ZrO2 조촉매 얘기가 어디서 나왔었지", "source": "촉매 비활성화", "text": "ZrO2"}
+{"id": 55, "type": "not_found", "question": "XRD 피크 위치는 어디였지?"}
+{"id": 56, "type": "not_found", "question": "라만 분광 결과는 어땠어?"}
+{"id": 57, "type": "not_found", "question": "교수님이 회식 날짜 정하셨어?"}
+{"id": 58, "type": "not_found", "question": "8월에 쓴 노트 내용 알려줘"}

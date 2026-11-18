@@ -16,8 +16,13 @@ from .dateparse import parse_date_range
 
 NOT_FOUND = "기록에서 찾을 수 없습니다."
 SIM_THRESHOLD = {"hash": 0.45}
-COVERAGE_THRESHOLD = 0.5        # IDF 가중 커버리지
-PLAIN_COVERAGE_THRESHOLD = 0.6  # 단순 커버리지(후보가 적어 IDF 가 불안정할 때의 보완)
+# 근거 판정 기준
+# - LLM 이 없을 때(발췌만 보여줄 때): 엄격하게. 틀린 발췌를 보여주지 않기 위함.
+# - LLM 이 있을 때: 느슨하게. 관련 있어 보이는 청크를 LLM 에 넘기고, 답할 수 있는지는 LLM 이 판단한다
+#   (시스템 프롬프트가 근거 없으면 "기록에서 찾을 수 없습니다"라고 답하도록 강제한다).
+COVERAGE_THRESHOLD = 0.5        # IDF 가중 커버리지 (엄격)
+PLAIN_COVERAGE_THRESHOLD = 0.6  # 단순 커버리지 (엄격, IDF 가 불안정할 때의 보완)
+LLM_COVERAGE_THRESHOLD = 0.3    # IDF 가중 커버리지 (LLM 판단 모드)
 
 ANSWER_SYSTEM = f"""당신은 연구자의 연구 기록(노트, 첨부 파일)에 근거해 답하는 도우미입니다.
 규칙:
@@ -64,7 +69,18 @@ def _citation(n: int, c: Chunk) -> dict:
             "label": _label(c), "snippet": c.text[:600], "meta": c.meta, "link": _link(c)}
 
 
-def retrieve(db, question: str, project_id: int | None = None, date_range=None, top_k: int = 6) -> list[dict]:
+def _date_mentions(date_range) -> list[str]:
+    """날짜 범위가 본문에 적혔을 법한 표기. 한 달 이하의 범위만 다룬다(주·연 단위는 오탐이 많다)."""
+    a, b = date_range
+    if a == b:
+        return [f"{a.month}월 {a.day}일", f"{a.month}/{a.day}", a.isoformat(), f"{a.year}.{a.month:02d}.{a.day:02d}"]
+    if (a.year, a.month) == (b.year, b.month) and a.day == 1:
+        return [f"{a.month}월", f"{a.year}-{a.month:02d}", f"{a.year}.{a.month:02d}"]
+    return []
+
+
+def retrieve(db, question: str, project_id: int | None = None, date_range=None, top_k: int = 6,
+             llm_judges: bool = False) -> list[dict]:
     q = select(Chunk)
     if project_id:
         q = q.where(Chunk.project_id == project_id)
@@ -80,8 +96,9 @@ def retrieve(db, question: str, project_id: int | None = None, date_range=None, 
     out = []
     for r in hybrid_search(question, [c.text for c in chunks], vecs, qv, top_k=top_k):
         r["chunk"] = chunks[r["index"]]
-        r["is_evidence"] = (r["coverage"] >= COVERAGE_THRESHOLD or r["coverage_plain"] >= PLAIN_COVERAGE_THRESHOLD
-                            or r["sim"] >= thr)
+        strict = (r["coverage"] >= COVERAGE_THRESHOLD or r["coverage_plain"] >= PLAIN_COVERAGE_THRESHOLD
+                  or r["sim"] >= thr)
+        r["is_evidence"] = strict or (llm_judges and r["coverage"] >= LLM_COVERAGE_THRESHOLD and bool(r["matched"]))
         out.append(r)
     return out
 
@@ -107,8 +124,18 @@ def numeric_answer(db, question: str, project_id: int | None, date_range, llm) -
         return None
     best = None
     if llm is not None:
+        # 질문 낱말이 파일 이름·열 이름·범주 값과 하나도 겹치지 않는 표는 LLM 에 보내지 않는다
+        from ..core.search import content_terms
+
+        terms = content_terms(question)
+
+        def related(f, h, r):
+            hay = (f.filename + " " + " ".join(map(str, h)) + " " +
+                   " ".join(str(x[i]) for x in r[:200] for i in range(len(h)) if x[i] is not None)).lower()
+            return any(t in hay for t in terms)
+
         sendable = [(f, h, r) for f, h, r in loaded
-                    if llm.is_local or not (f.sensitive or _project_sensitive(db, f.project_id))][:6]
+                    if (llm.is_local or not (f.sensitive or _project_sensitive(db, f.project_id))) and related(f, h, r)][:6]
         if sendable:
             desc = "\n\n".join(f"표 id={f.id} 파일={f.filename}\n열: {h}\n예시 행: {[list(map(str, x)) for x in r[:3]]}\n"
                                f"범주 값: { {h[i]: sorted({str(x[i]) for x in r if x[i] not in (None, '')})[:12] for i in range(len(h)) if i not in tables.numeric_columns(h, r)} }"
@@ -165,9 +192,22 @@ def answer(db, question: str, project_id: int | None = None, history: list[dict]
     meta = {"date_filter": [str(d) for d in date_range] if date_range else None, "llm": llm.model if llm else None,
             "numeric": False, "notices": notices}
     numeric = numeric_answer(db, question, project_id, date_range, llm) if tables.is_numeric_question(question) else None
-    results = retrieve(db, question, project_id, date_range)
+    results = retrieve(db, question, project_id, date_range, llm_judges=llm is not None)
     evidence = [r for r in results if r["is_evidence"]]
+    if date_range and not evidence and not numeric and _date_mentions(date_range):
+        # 날짜 필터는 노트 작성일·파일 업로드일 기준이다. 나중에 쓴 노트에 "3월 실험"을 기록한 경우를 위해,
+        # 본문에 그 날짜가 적힌 기록만 전체 기간에서 다시 찾는다(다른 달의 기록으로 답하지 않도록).
+        marks = _date_mentions(date_range)
+        results = [r for r in retrieve(db, question, project_id, None, llm_judges=llm is not None, top_k=20)
+                   if any(m in r["chunk"].text for m in marks)][:6]
+        evidence = [r for r in results if r["is_evidence"]]
+        if evidence:
+            meta["notices"].append(f"{date_range[0]}~{date_range[1]}에 작성·업로드된 기록에서 찾지 못해 전체 기간에서 찾았습니다.")
+            meta["date_filter"] = None
     if not evidence and not numeric:
+        # 근거로 쓰지는 않지만, 왜 못 찾았는지 사용자가 판단할 수 있게 가장 가까운 기록을 알려준다
+        meta["nearest"] = [{"label": _label(r["chunk"]), "link": _link(r["chunk"])}
+                           for r in results if r["matched"]][:3]
         return {"answer": NOT_FOUND, "citations": [], "meta": meta}
 
     citations, n = [], 0
@@ -222,16 +262,23 @@ def answer(db, question: str, project_id: int | None = None, history: list[dict]
     return {"answer": text, "citations": [c for c in citations if c["n"] in used] or citations[:3], "meta": meta}
 
 
-def _excerpt(text: str, question: str, width: int = 160) -> str:
-    """질문 낱말이 가장 많이 겹치는 줄을 중심으로 짧게 발췌한다."""
+def _excerpt(text: str, question: str, width: int = 220) -> str:
+    """질문 낱말이 가장 많이 겹치는 본문 줄부터 이어지는 몇 줄을 짧게 발췌한다.
+    청크 첫 줄의 출처 머리글("[노트] 제목 (날짜)")은 인용 표시에 이미 있으므로 건너뛴다."""
     from ..core.search import content_terms
 
     terms = content_terms(question)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(lines) > 1 and lines[0].startswith("["):
+        lines = lines[1:]
     if not lines:
         return ""
-    best = max(range(len(lines)), key=lambda i: sum(t in lines[i].lower() for t in terms))
-    out = lines[best] if best == 0 else f"{lines[0]} … {lines[best]}"
+    best = max(range(len(lines)), key=lambda i: (sum(t in lines[i].lower() for t in terms), -i))
+    out = ""
+    for ln in lines[best:]:
+        out = f"{out} / {ln}" if out else ln
+        if len(out) >= width:
+            break
     return out[:width] + ("…" if len(out) > width else "")
 
 

@@ -198,3 +198,28 @@ def test_table_query_spec():
     mx = tables.run_spec(tables.heuristic_spec("최대 수율은 얼마?", header, rows), header, rows)
     assert mx["value"] == 9.1 and mx["row_numbers"] == [4]
     assert tables.run_spec({"target": "없는열", "agg": "mean"}, header, rows) is None  # 잘못된 스펙은 실행하지 않는다
+
+
+def test_content_terms_drop_question_and_predicate_words():
+    from app.core.search import content_terms
+
+    assert content_terms("CeO2는 왜 넣으려고 했던 거야?") == ["ceo2"]
+    assert content_terms("학회 초록은 언제까지 내야 해?") == ["학회", "초록"]
+    assert content_terms("교수님이 랩미팅에서 뭐라고 하셨지?") == ["교수", "랩미"]
+    assert content_terms("고분자 전해질 막의 하중 시험") == ["고분", "전해", "막의", "하중", "시험"]  # 명사는 남긴다
+
+
+def test_gemini_empty_response_raises(monkeypatch):
+    import httpx
+
+    from app.core import llm as llm_mod
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": [{"text": "생각 중", "thought": True}]}}]}
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: R())
+    with pytest.raises(llm_mod.LLMError, match="MAX_TOKENS"):
+        llm_mod.GeminiLLM("k", "gemini-x").complete("s", "p")

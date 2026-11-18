@@ -117,9 +117,14 @@ class GeminiLLM(BaseLLM):
         if r.status_code >= 400:
             raise LLMError(f"Gemini API 오류 (HTTP {r.status_code})")
         try:
-            return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"]).strip()
+            cand = r.json()["candidates"][0]
         except (KeyError, IndexError) as e:
             raise LLMError("Gemini 응답을 해석할 수 없습니다.") from e
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])
+                       if not p.get("thought")).strip()
+        if not text:  # 안전 필터 차단, 출력 한도 초과(사고 토큰 포함) 등
+            raise LLMError(f"Gemini가 빈 응답을 돌려주었습니다 (finishReason={cand.get('finishReason', '알 수 없음')}).")
+        return text
 
 
 class OllamaLLM(BaseLLM):

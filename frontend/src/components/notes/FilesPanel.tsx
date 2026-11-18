@@ -116,7 +116,8 @@ export default function FilesPanel({ projectId, noteId, focus, compact = false }
             <tbody>{list.map((f) => { const last = f.versions[f.versions.length - 1]; return (
               <tr key={f.id} className={open === f.id ? "hl" : ""}>
                 <td><button className="btn ghost sm" onClick={() => { setOpen(f.id); setVer(undefined); setCmp(null); }}>{f.filename}</button>{f.sensitive && <span className="tag warn">{t("민감")}</span>}</td>
-                <td>{f.kind}</td><td>v{last?.version_no} {f.versions.length > 1 && <span className="muted">({f.versions.length}{t("개")})</span>}</td>
+                <td>{f.kind}{["pdf", "table", "code", "text", "slides"].includes(f.kind) && f.chunk_count === 0 &&
+                  <span className="tag warn" style={{ marginLeft: 6 }} title={t("텍스트를 추출하지 못해 AI Q&A에서 찾을 수 없습니다. 스캔본 PDF라면 텍스트가 있는 PDF로 다시 올려 주세요.")}>{t("색인 0")}</span>}</td><td>v{last?.version_no} {f.versions.length > 1 && <span className="muted">({f.versions.length}{t("개")})</span>}</td>
                 <td>{fmtDateTime(last?.uploaded_at)}</td>
                 <td><button className="btn ghost sm" aria-label={`${f.filename} ${t("삭제")}`} onClick={() => setDel(f)}>{t("삭제")}</button></td>
               </tr>); })}</tbody>

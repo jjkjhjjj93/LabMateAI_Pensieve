@@ -187,8 +187,8 @@ def delete_note(nid: int, db=Depends(get_db)):
 
 
 # ---------------- 파일 ----------------
-def _file_out(f: File) -> dict:
-    return {"id": f.id, "project_id": f.project_id, "note_id": f.note_id, "filename": f.filename, "kind": f.kind,
+def _file_out(f: File, chunks: int | None = None) -> dict:
+    return {"id": f.id, "chunk_count": chunks, "project_id": f.project_id, "note_id": f.note_id, "filename": f.filename, "kind": f.kind,
             "sensitive": f.sensitive,
             "versions": [{"version_no": v.version_no, "sha256": v.sha256, "size": v.size, "uploaded_at": v.created_at,
                           "source_note": v.source_note} for v in f.versions]}
@@ -219,10 +219,18 @@ async def upload_file(file: UploadFile = UploadParam(...), project_id: int | Non
 
 @router.get("/files")
 def list_files(project_id: int | None = None, db=Depends(get_db)):
+    from sqlalchemy import func
+
+    from ..models import Chunk
+
     q = select(File).order_by(File.id.desc())
     if project_id:
         q = q.where(File.project_id == project_id)
-    return [_file_out(f) for f in db.scalars(q).all()]
+    files = db.scalars(q).all()
+    counts = dict(db.execute(select(Chunk.source_id, func.count()).where(
+        Chunk.source_type.in_(("pdf", "table", "code", "text", "slides")),
+        Chunk.source_id.in_([f.id for f in files])).group_by(Chunk.source_id)).all()) if files else {}
+    return [_file_out(f, counts.get(f.id, 0)) for f in files]
 
 
 def _file(db, fid: int) -> File:

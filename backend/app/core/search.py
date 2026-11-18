@@ -32,9 +32,20 @@ def tokenize(text: str) -> list[str]:
     return out
 
 
-# 한국어 어절의 앞 2글자 기준 불용어(의문·서술 표현, 날짜 표현)
-STOP2 = set("무엇 어떻 어떤 어느 얼마 있나 있는 있어 했나 했는 했지 하나 하는 한다 인지 인가 되어 되는 것은 것이 것을 "
-            "이번 지난 저번 최근 오늘 어제 올해 작년 알려 정리 요약 대해 관련 그리".split())
+# 한국어 어절의 앞 2글자 기준 불용어: 의문사, 서술어, 대화체 표현, 날짜 표현.
+# 질문의 "무엇을 묻는가"와 무관한 낱말이 근거 판정(커버리지)을 깎아 먹지 않게 한다.
+STOP2 = set("무엇 어떻 어떤 어느 얼마 언제 어디 누가 누구 무슨 어째 뭐라 뭐였 뭐지 뭐야 뭐가 뭘로 몇이 몇으 몇개 "
+            "있나 있는 있어 있었 있을 없어 없나 했나 했는 했지 하나 하는 한다 하면 하고 하려 하셨 하게 해야 해서 해줘 "
+            "되는 되어 되게 되나 됐어 됐나 됐지 인지 인가 이었 이야 였어 것은 것이 것을 거야 건가 건지 "
+            "이번 지난 저번 최근 오늘 어제 올해 작년 알려 정리 요약 대해 관련 그리 그때 혹시 다시 제일 가장 정도 "
+            "얘기 이야 기억 생각 말씀 내용 정보 기록 노트 적어 적은 써있 나왔 찾아 보여 확인".split())
+# 서술어(동사·형용사 활용형)로 보이는 어절: 과거·존칭·의도·추측 어미가 붙은 형태
+def _has_past_batchim(w: str) -> bool:
+    """받침이 ㅆ 인 음절(었·았·였·했·됐·땠·있…)이 있으면 과거형·존재 서술어로 본다."""
+    return any("가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 == 20 for ch in w)
+
+
+_PREDICATE = re.compile(r"(었|았|였|했|됐|셨|겠)|(려고|려면|는지|던|더라|나요|까요|세요|해요|돼요|라고|다고|냐고)$|^(내야|해야|봐야|돼야|넣으|넣었|넣을)")
 _DATE_WORDS = re.compile(r"\d{4}\s*년|\d{1,2}\s*월|\d{1,2}\s*일|\d{4}[-./]\d{1,2}[-./]\d{1,2}|이번\s?[달주]|지난\s?[달주]")
 
 
@@ -45,7 +56,7 @@ def content_terms(text: str) -> list[str]:
         if w in STOP:
             continue
         if "가" <= w[0] <= "힣":
-            if len(w) >= 2 and w[:2] not in STOP2:
+            if len(w) >= 2 and w[:2] not in STOP2 and not _PREDICATE.search(w) and not _has_past_batchim(w):
                 out.append(w[:2])
         elif len(w) >= 2 or w.isdigit():
             out.append(w)
@@ -86,9 +97,13 @@ def rrf(rankings: list[list[int]], k: int = 60) -> dict[int, float]:
 
 
 def hybrid_search(query: str, texts: list[str], vectors: list[np.ndarray | None], query_vec: np.ndarray | None,
-                  top_k: int = 8) -> list[dict]:
+                  top_k: int = 8, pool: int = 40) -> list[dict]:
     """texts[i] / vectors[i] 후보에서 상위 top_k 를 돌려준다.
-    반환: [{index, score, bm25, sim, coverage(IDF 가중), coverage_plain}]"""
+    반환: [{index, score, bm25, sim, coverage(IDF 가중), coverage_plain, matched}]
+
+    1) BM25 순위와 벡터 순위를 RRF 로 합쳐 후보 pool 개를 고른 뒤
+    2) 질문 내용어 커버리지로 다시 정렬한다. 벡터 순위가 부정확할 때(예: 내장 해시 임베딩)
+       키워드가 정확히 맞는 청크가 RRF 에서 밀려 사라지는 일을 막기 위함이다."""
     if not texts:
         return []
     doc_tokens = [tokenize(t) for t in texts]
@@ -105,9 +120,16 @@ def hybrid_search(query: str, texts: list[str], vectors: list[np.ndarray | None]
     lows = [t.lower() for t in texts]
     idf = {t: math.log(1 + (n + 0.5) / (sum(1 for low in lows if t in low) + 0.5)) for t in terms}
     total = sum(idf.values())
+    cand = sorted(fused.items(), key=lambda kv: -kv[1])[:pool]
+    # BM25 상위는 융합 순위와 무관하게 항상 후보에 넣는다
+    seen = {i for i, _ in cand}
+    cand += [(i, fused.get(i, 0.0)) for i in bm_rank[:10] if i not in seen]
     results = []
-    for i, s in sorted(fused.items(), key=lambda kv: -kv[1])[:top_k]:
-        cov = (sum(idf[t] for t in terms if t in lows[i]) / total) if total else 0.0
-        plain = (sum(1 for t in terms if t in lows[i]) / len(terms)) if terms else 0.0
-        results.append({"index": i, "score": s, "bm25": bm[i], "sim": sims[i], "coverage": cov, "coverage_plain": plain})
-    return results
+    for i, s in cand:
+        hit = [t for t in terms if t in lows[i]]
+        cov = (sum(idf[t] for t in hit) / total) if total else 0.0
+        plain = (len(hit) / len(terms)) if terms else 0.0
+        results.append({"index": i, "score": s, "bm25": bm[i], "sim": sims[i], "coverage": cov, "coverage_plain": plain,
+                        "matched": hit})
+    results.sort(key=lambda r: (-round(r["coverage"], 2), -r["score"]))
+    return results[:top_k]

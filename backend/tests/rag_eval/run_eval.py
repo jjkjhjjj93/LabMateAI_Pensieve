@@ -2,6 +2,8 @@
 
     python -m tests.rag_eval.run_eval          (backend 디렉터리에서, 데모 DB 를 임시로 만들어 실행)
 
+문항 유형: retrieval(정돈된 질문), natural(구어체 질문), date(날짜 표현), numeric(표 계산), not_found(근거 없음).
+
 LLM 없이도 채점할 수 있도록, 정답은 '인용된 근거 청크에 정답 문자열이 들어 있는가'(검색 품질)와
 '수치 경로의 계산값이 맞는가', '근거 없는 질문에 찾을 수 없다고 답하는가'로 판정한다."""
 import json

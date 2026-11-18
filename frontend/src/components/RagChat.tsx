@@ -6,7 +6,8 @@ import { useApi } from "../hooks";
 import { Empty, Icon, Skeleton } from "./ui";
 
 type Citation = { n: number; label: string; snippet: string; link: string; source_type: string };
-type Msg = { role: "user" | "assistant"; content: string; citations?: Citation[]; meta?: { notices?: string[]; date_filter?: string[] | null; numeric?: boolean } };
+type Msg = { role: "user" | "assistant"; content: string; citations?: Citation[];
+  meta?: { notices?: string[]; date_filter?: string[] | null; numeric?: boolean; nearest?: { label: string; link: string }[] } };
 
 /** 내 기록 기반 Q&A. 홈 화면과 노트 탭이 같은 컴포넌트·같은 백엔드를 쓴다. */
 export default function RagChat({ fixedProjectId, heading = true }: { fixedProjectId?: number; heading?: boolean }) {
@@ -86,6 +87,10 @@ export default function RagChat({ fixedProjectId, heading = true }: { fixedProje
               </div>
             )}
             {m.meta?.notices?.map((n, k) => <div key={k} className="small muted" style={{ marginTop: 4 }}>※ {n}</div>)}
+            {m.meta?.nearest && m.meta.nearest.length > 0 && (
+              <div className="small muted" style={{ marginTop: 6 }}>{t("관련도가 낮아 근거로 쓰지 않은 가장 가까운 기록")}:
+                {m.meta.nearest.map((x, k) => <Link key={k} to={x.link} className="cite">· {x.label}</Link>)}</div>
+            )}
           </div>
         ))}
         {busy && <div className="msg assistant" style={{ width: "70%" }}><Skeleton lines={2} /></div>}

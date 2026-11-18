@@ -100,6 +100,7 @@ def test_project_note_file_timeline_chat(client):
     assert "값이 바뀐 셀 1개" in d["summary"]
     assert client.get(f"{API}/files/{fid}/download", params={"v": 1}).content == b"cond,yield\nA,5\n"
     assert client.get(f"{API}/files/{fid}/preview").json()["rows"] == [["A", "6"], ["B", "9"]]
+    assert client.get(f"{API}/files", params={"project_id": p["id"]}).json()[0]["chunk_count"] == 3  # 요약 1 + 행 2
     tl = client.get(f"{API}/projects/{p['id']}/timeline").json()["events"]
     assert sorted(e["type"] for e in tl) == ["file", "file", "milestone", "note"]
     assert [e["type"] for e in client.get(f"{API}/projects/{p['id']}/timeline", params={"types": "note"}).json()["events"]] == ["note"]
