@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Route, Routes } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import { Empty, Skeleton } from "./components/ui";
+import { useApi } from "./hooks";
 import Extraction from "./pages/Extraction";
 import Home from "./pages/Home";
 import Interests from "./pages/Interests";
@@ -18,11 +19,17 @@ const Reaction = lazy(() => import("./pages/Reaction"));
 
 export default function App() {
   const { t } = useTranslation();
+  const health = useApi<{ status: string; demo?: boolean }>("/health");
   return (
     <div className="app">
       <a className="skip-link" href="#main">{t("본문으로 건너뛰기")}</a>
       <Sidebar />
       <main className="main" id="main" tabIndex={-1}>
+        {health.data?.demo && (
+          <div className="notice warn" role="status" style={{ marginBottom: 16 }}>
+            <strong>{t("데모 데이터로 실행 중입니다.")}</strong> {t("여기서 만든 노트·파일은 데모 전용 폴더(backend/data_demo)에 저장되어 실제 연구 데이터와 섞이지 않습니다. 실제 데이터로 쓰려면 이 창을 닫고 start.bat(또는 ./start.sh)으로 실행하세요.")}
+          </div>
+        )}
         <Suspense fallback={<Skeleton lines={6} />}>
         <Routes>
           <Route path="/" element={<Home />} />

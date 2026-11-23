@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = ""
     data_dir: str = str(BACKEND_DIR / "data")
+    pensieve_demo: bool = False  # start_demo.bat / start.sh --demo 로 실행했는지(데모 전용 데이터 폴더 사용)
     pensieve_secret_key: str = ""
     timezone: str = "Asia/Seoul"
     frontend_url: str = "http://localhost:5173"

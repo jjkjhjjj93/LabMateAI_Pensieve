@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -34,14 +34,19 @@ app.add_middleware(CORSMiddleware, allow_origins=[get_settings().frontend_url], 
 for r in (research.router, workspace.router, materials.router, safety_api.router, system.router):
     app.include_router(r, prefix="/api/v1")
 
-# 배포(Docker) 시에는 빌드된 프런트엔드를 같은 서버에서 제공한다
+# start.bat / start.sh / Docker 실행 시에는 빌드된 프런트엔드를 같은 서버에서 제공한다
 _dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+# index.html 은 매번 새로 확인하게 한다 — 업데이트(다시 빌드) 뒤 예전 화면 파일을 찾느라 새로고침이 필요해지는 일을 막는다.
+# 해시가 붙은 /assets 파일은 내용이 바뀌면 이름도 바뀌므로 오래 캐시해도 안전하다.
+_NO_CACHE = {"Cache-Control": "no-cache, must-revalidate"}
 if _dist.exists():
     app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "없는 API 경로입니다.")
         f = (_dist / path).resolve()
-        if path and f.is_file() and str(f).startswith(str(_dist)):
+        if path and f.is_file() and str(f).startswith(str(_dist)) and f.name != "index.html":
             return FileResponse(f)
-        return FileResponse(_dist / "index.html")
+        return FileResponse(_dist / "index.html", headers=_NO_CACHE)

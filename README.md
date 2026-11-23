@@ -33,14 +33,16 @@ cd LabMateAI_Pensieve
 - **Windows**: 폴더에서 `start.bat` 을 더블클릭하거나, 명령 프롬프트에서 `start.bat`
 - **macOS / Linux**: 터미널에서 `./start.sh`
 
-데모 데이터와 함께 시작하려면 뒤에 `--demo` 를 붙입니다(`start.bat --demo`, `./start.sh --demo`). 실행되면 브라우저에서 <http://localhost:8000> 을 엽니다(Windows는 자동으로 열림). 종료는 창에서 `Ctrl+C`.
+서버가 준비되면 브라우저가 자동으로 <http://localhost:8000> 을 엽니다(새로고침할 필요 없음). 이미 실행 중일 때 다시 실행하면 브라우저만 열립니다. 종료는 창에서 `Ctrl+C` 또는 창 닫기.
+
+**데모로 먼저 둘러보기** — Windows는 `start_demo.bat` 더블클릭, macOS/Linux는 `./start.sh --demo`. 가상의 프로젝트·노트·파일·문헌이 들어 있는 상태로 열립니다. 데모 데이터는 별도 폴더(`backend/data_demo`)에 저장되어 **실제 연구 데이터(`backend/data`)와 섞이지 않으며**, 데모로 실행 중일 때는 화면 위에 표시가 나옵니다. 데모를 처음 상태로 되돌리려면 앱을 닫고 `backend/data_demo` 폴더를 지운 뒤 다시 실행하세요.
 
 이 실행 파일이 하는 일:
 
 1. `backend/.venv` 에 Python 가상환경을 만듭니다(처음 한 번).
 2. `backend/requirements.txt` 의 라이브러리를 **모두** 설치합니다. 처음에는 몇 분 걸립니다.
 3. 화면(프런트엔드) 라이브러리를 설치하고 빌드합니다.
-4. 서버를 실행합니다. 화면과 API를 같은 주소(8000번 포트)에서 제공합니다.
+4. 서버를 실행하고, 서버가 응답하기 시작하면 브라우저를 엽니다. 화면과 API를 같은 주소(8000번 포트)에서 제공합니다. 8000번을 다른 프로그램이 쓰고 있으면 `set PORT=8010` (macOS/Linux: `PORT=8010 ./start.sh`)처럼 포트를 바꿔 실행하세요.
 
 `requirements.txt` 에 들어 있는 주요 라이브러리 — **따로 설치할 것은 없습니다**:
 
@@ -93,7 +95,7 @@ docker compose exec app python scripts/seed_demo.py
 
 ## 2. 데모 데이터
 
-`start.bat --demo` / `./start.sh --demo` (또는 `backend/scripts/seed_demo.py`)는 가상의 프로젝트 3개(그중 1개는 "민감" 프로젝트), 노트 8개, 버전이 있는 파일(CSV·코드·PDF·XLSX), 할 일, 관심 영역 세트 2개, 문헌 12건을 넣습니다. 문헌은 모두 `[데모]` 표시가 붙은 가상의 예시이며 실제 논문·DOI가 아닙니다. 이미 프로젝트가 있으면 아무것도 넣지 않습니다.
+`start_demo.bat` / `./start.sh --demo` 는 데모 전용 폴더(`backend/data_demo`)에 가상의 프로젝트 3개(그중 1개는 "민감" 프로젝트), 노트 8개, 버전이 있는 파일(CSV·코드·PDF·XLSX), 할 일, 관심 영역 세트 2개, 문헌 12건을 넣습니다. 문헌은 모두 `[데모]` 표시가 붙은 가상의 예시이며 실제 논문·DOI가 아닙니다. 데모 폴더에 이미 데이터가 있으면 다시 넣지 않습니다. (개발용: `backend/scripts/seed_demo.py` 는 현재 `DATA_DIR` 에 데모 데이터를 넣습니다.)
 
 단계별로 확인할 수 있는 것:
 

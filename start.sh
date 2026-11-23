@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PENSIEVE 설치 + 실행 (macOS / Linux)
 #   ./start.sh          설치(처음 한 번) 후 실행. 업데이트(git pull) 뒤에도 이 명령만 실행하면 됩니다.
-#   ./start.sh --demo   데모 데이터를 넣고 실행 (이미 데이터가 있으면 넣지 않음)
+#   ./start.sh --demo   데모 데이터로 실행 (실제 데이터와 별도 폴더 backend/data_demo 사용)
 # 필요 프로그램: Python 3.10–3.14, Node.js 20 이상
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -32,11 +32,5 @@ backend/.venv/bin/python -m pip install --disable-pip-version-check -q -r backen
 say "[3/4] 화면(프런트엔드) 라이브러리 설치·빌드"
 ( cd frontend && npm install --no-audit --no-fund --loglevel=error && npm run build --silent )
 
-if [ "${1:-}" = "--demo" ]; then
-  say "데모 데이터를 넣습니다"
-  backend/.venv/bin/python backend/scripts/seed_demo.py
-fi
-
-say "[4/4] 서버를 시작합니다 → 브라우저에서 http://localhost:${PORT} 를 여세요 (종료: Ctrl+C)"
-cd backend
-FRONTEND_URL="http://localhost:${PORT}" exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "${PORT}"
+say "[4/4] 서버를 시작합니다. 준비되면 브라우저가 열립니다 (종료: Ctrl+C)"
+exec backend/.venv/bin/python backend/scripts/run.py --open-browser --port "${PORT}" "$@"

@@ -183,3 +183,35 @@ def test_extraction_flow_and_export(client):
     wb = openpyxl.load_workbook(io.BytesIO(client.get(f"{API}/extractions/{r['id']}/export", params={"format": "xlsx"}).content))
     assert wb.sheetnames == ["파라미터", "Figure 목록", "출처"]
     assert client.post(f"{API}/extractions", files={"file": ("x.pdf", io.BytesIO(b"not a pdf"), "application/pdf")}).status_code == 422
+
+
+def test_health_reports_demo_mode(client, monkeypatch):
+    from app.config import get_settings
+
+    assert client.get(f"{API}/health").json() == {"status": "ok", "demo": False}
+    monkeypatch.setenv("PENSIEVE_DEMO", "true")
+    get_settings.cache_clear()
+    assert client.get(f"{API}/health").json()["demo"] is True
+    get_settings.cache_clear()
+
+
+def test_spa_index_is_not_cached_and_unknown_api_is_404(client):
+    from app import main
+
+    if not main._dist.exists():
+        pytest.skip("프런트엔드 빌드(dist)가 없음")
+    r = client.get("/notes")
+    assert r.status_code == 200 and "no-cache" in r.headers["cache-control"] and "<div id=\"root\">" in r.text
+    assert client.get("/index.html").headers["cache-control"].startswith("no-cache")
+    assert client.get(f"{API}/does-not-exist").status_code == 404
+
+
+def test_run_script_helpers():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("run", Path(__file__).resolve().parent.parent / "scripts" / "run.py")
+    run = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(run)
+    assert run.pensieve_running("http://127.0.0.1:9") is None  # 아무것도 없는 포트
+    assert run.port_in_use("127.0.0.1", 9) is False

@@ -4,6 +4,7 @@ __pycache__/
 node_modules/
 dist/
 backend/data/
+backend/data_demo/
 .env
 *.db
 .pytest_cache/

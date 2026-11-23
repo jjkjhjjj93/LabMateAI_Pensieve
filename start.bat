@@ -2,7 +2,7 @@
 chcp 65001 >nul
 rem PENSIEVE 설치 + 실행 (Windows)
 rem   start.bat          설치(처음 한 번) 후 실행. 업데이트(git pull) 뒤에도 이 파일만 실행하면 됩니다.
-rem   start.bat --demo   데모 데이터를 넣고 실행 (이미 데이터가 있으면 넣지 않음)
+rem   start.bat --demo   데모 데이터로 실행 (start_demo.bat 더블클릭과 같음, 실제 데이터와 별도 폴더 사용)
 rem 필요 프로그램: Python 3.10-3.14, Node.js 20 이상
 setlocal
 cd /d "%~dp0"
@@ -36,18 +36,10 @@ call npm install --no-audit --no-fund --loglevel=error || (popd & goto :fail)
 call npm run build --silent || (popd & goto :fail)
 popd
 
-if /i "%~1"=="--demo" (
-  echo.
-  echo 데모 데이터를 넣습니다
-  backend\.venv\Scripts\python backend\scripts\seed_demo.py
-)
-
 echo.
-echo [4/4] 서버를 시작합니다 - 브라우저에서 http://localhost:%PORT% 를 여세요 (종료: Ctrl+C)
-set "FRONTEND_URL=http://localhost:%PORT%"
-start "" "http://localhost:%PORT%"
-cd backend
-.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port %PORT%
+echo [4/4] 서버를 시작합니다. 준비되면 브라우저가 자동으로 열립니다 (종료: 이 창에서 Ctrl+C 또는 창 닫기)
+backend\.venv\Scripts\python backend\scripts\run.py --open-browser --port %PORT% %*
+if errorlevel 1 pause
 goto :eof
 
 :nopython

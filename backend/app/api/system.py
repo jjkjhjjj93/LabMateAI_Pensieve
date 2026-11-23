@@ -90,4 +90,6 @@ def job_status(job_id: int, db=Depends(get_db)):
 
 @router.get("/health")
 def health():
-    return {"status": "ok"}
+    from ..config import get_settings
+
+    return {"status": "ok", "demo": get_settings().pensieve_demo}
