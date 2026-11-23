@@ -12,6 +12,10 @@ openpyxl>=3.1
 pyyaml>=6
 anthropic>=1.0
 pytest>=8
+# 물질 및 반응 정보(열역학, API 키 불필요)
+thermo>=0.6.1
+chemicals>=1.5.2
+CoolProp>=8.1
 # 선택 설치:
 #   sentence-transformers  (로컬 임베딩 모델, EMBEDDING_PROVIDER=sentence-transformers)
 #   psycopg[binary]        (PostgreSQL)

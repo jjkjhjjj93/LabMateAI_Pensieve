@@ -69,12 +69,17 @@ function Msds() {
   const [params] = useSearchParams();
   useEffect(() => { const id = params.get("msds"); if (id && saved.data) document.getElementById(`msds-${id}`)?.scrollIntoView(); }, [params, saved.data]);
 
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!q.trim()) return;
+  const runSearch = async (term: string) => {
+    if (!term.trim()) return;
     setBusy(true); setErr(null); setRes(null);
-    try { setRes(await api.get(`/msds/search${qs({ q: q.trim() })}`)); } catch (e2: any) { setErr(e2.message); } finally { setBusy(false); }
+    try { setRes(await api.get(`/msds/search${qs({ q: term.trim() })}`)); } catch (e2: any) { setErr(e2.message); } finally { setBusy(false); }
   };
+  const search = (e: FormEvent) => { e.preventDefault(); runSearch(q); };
+  useEffect(() => {  // 물질정보 화면의 ‘MSDS 조회’에서 넘어온 경우
+    const term = params.get("q");
+    if (term) { setQ(term); runSearch(term); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const save = async (r: any) => {
     try { await api.post("/msds/kosha", { chem_id: r.chem_id, name: r.name, cas_no: r.cas_no }); saved.reload(true); toast.show(t("구조화하여 저장했습니다.")); }
     catch (e2: any) { toast.show(e2.message); }

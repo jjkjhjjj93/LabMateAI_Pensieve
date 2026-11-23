@@ -26,6 +26,14 @@
   --color-danger: #7a2f1d;
   --color-danger-soft: #f7ece8;
 
+  /* 차트: 검증된 범주형 팔레트 1–3번(흰 배경, 색각이상 구분 검증 통과). 색은 곡선(대상)을 따라가며 순서로 바꾸지 않는다. */
+  --chart-series-1: #2a78d6;
+  --chart-series-2: #eb6834;
+  --chart-series-3: #1baf7a;
+  --chart-grid: #efe8ea;
+  --chart-axis: #b9a9ae;
+  --chart-mark: var(--color-primary);  /* 사용자 지정 조건점(강조, 항상 이름표와 함께) */
+
   --radius-s: 6px;
   --radius-m: 10px;
   --space-1: 4px;

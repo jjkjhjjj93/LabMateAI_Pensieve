@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import research, safety_api, system, workspace
+from .api import materials, research, safety_api, system, workspace
 from .config import get_settings
 from .core import jobs
 from .db import init_db
@@ -31,7 +31,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PENSIEVE API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[get_settings().frontend_url], allow_methods=["*"], allow_headers=["*"])
-for r in (research.router, workspace.router, safety_api.router, system.router):
+for r in (research.router, workspace.router, materials.router, safety_api.router, system.router):
     app.include_router(r, prefix="/api/v1")
 
 # 배포(Docker) 시에는 빌드된 프런트엔드를 같은 서버에서 제공한다

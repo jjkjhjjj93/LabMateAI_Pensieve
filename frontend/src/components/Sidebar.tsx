@@ -13,6 +13,10 @@ const MENU = [
   ] },
   { to: "/tasks", icon: "tasks", label: "할 일 · 일정" },
   { to: "/notes", icon: "notes", label: "연구 노트" },
+  { to: "/materials", icon: "flask", label: "물질 및 반응 정보", sub: [
+    { to: "/materials", label: "물질정보", end: true },
+    { to: "/materials/reaction", label: "반응정보" },
+  ] },
   { to: "/safety", icon: "shield", label: "안전물질 · 법령", sub: [
     { to: "/safety", label: "MSDS 조회", end: true },
     { to: "/safety/laws", label: "법령 조회" },
