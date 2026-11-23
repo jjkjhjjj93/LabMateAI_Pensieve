@@ -11,9 +11,8 @@ import { fmt, fmtP, fmtT, fromK, P_UNITS, PUnit, T_UNITS, toK, toPa, TUnit } fro
 type Substance = {
   cas: string; name: string; name_ko: string; iupac_name: string; formula: string; mw: number | null; synonyms: string[];
   coolprop_fluid: string | null;
-  gri?: { available: boolean; included?: boolean; message?: string; name?: string; ko?: string; T_min?: number; T_max?: number; reference?: string;
-    rows?: { T: number; H: number; S: number; Cp: number }[] };
-  properties: null | { Tm: number | null; Tb: number | null; Tt: number | null; Pt: number | null; Tc: number | null; Pc: number | null;
+  radical?: boolean;
+  properties: { Tm: number | null; Tb: number | null; Tt: number | null; Pt: number | null; Tc: number | null; Pc: number | null;
     omega: number | null; Hfus: number | null; Hvap_Tb: number | null; Hf: Record<string, number | null>; S0: Record<string, number | null> };
   phase_diagram: Diagram;
 };
@@ -97,14 +96,15 @@ export default function Materials() {
               <section className="card stack" aria-label={t("물성")}>
                 <div>
                   <h2>{data.name_ko ? `${data.name_ko} (${data.name})` : data.name}</h2>
-                  <p className="small muted">{data.cas ? `CAS ${data.cas} · ` : ""}{data.formula}{data.mw ? ` · ${fmt(data.mw, 6)} g/mol` : ""}</p>
+                  <p className="small muted">CAS {data.cas} · {data.formula}{data.mw ? ` · ${fmt(data.mw, 6)} g/mol` : ""}</p>
                   {data.coolprop_fluid && <span className="tag ok" style={{ marginTop: 6 }}>{t("CoolProp 상태방정식 지원")}</span>}
                 </div>
                 <div className="row">
-                  {data.cas && <Link className="btn sm" to={`/safety?q=${encodeURIComponent(data.cas)}`}>{t("MSDS 조회")}</Link>}
-                  <Link className="btn sm" to={`/materials/reaction?add=${encodeURIComponent(data.properties ? (data.name_ko || data.name) : data.name)}${data.properties ? "" : "&source=gri30"}`}>{t("반응정보에서 사용")}</Link>
+                  {!data.radical && <Link className="btn sm" to={`/safety?q=${encodeURIComponent(data.cas)}`}>{t("MSDS 조회")}</Link>}
+                  <Link className="btn sm" to={`/materials/reaction?add=${encodeURIComponent(data.radical ? data.formula : (data.name_ko || data.name))}`}>{t("반응정보에서 사용")}</Link>
                 </div>
-                {p && <table className="table prop-table num">
+                {data.radical && <span className="tag info">{t("라디칼·원자 (기체 데이터만)")}</span>}
+                <table className="table prop-table num">
                   <tbody>
                     <tr><th>{t("녹는점")}</th><td>{fmtT(p!.Tm, tUnit)}</td></tr>
                     <tr><th>{t("끓는점 (1 atm)")}</th><td>{fmtT(p!.Tb, tUnit)}</td></tr>
@@ -116,8 +116,7 @@ export default function Materials() {
                     <tr><th>ΔHf° ({t("기체")} / {t("액체")} / {t("고체")})</th><td>{kJ(p!.Hf.g)}<br />{kJ(p!.Hf.l)}<br />{kJ(p!.Hf.s)}</td></tr>
                     <tr><th>S° ({t("기체")} / {t("액체")} / {t("고체")})</th><td>{S(p!.S0.g)}<br />{S(p!.S0.l)}<br />{S(p!.S0.s)}</td></tr>
                   </tbody>
-                </table>}
-                <GriBlock g={data.gri} tUnit={tUnit} />
+                </table>
                 <p className="small muted">{t("표준생성엔탈피(ΔHf°)와 표준엔트로피(S°)는 298.15 K, 1 bar 기준입니다. ‘—’는 데이터베이스에 값이 없는 항목입니다.")}</p>
                 {data.synonyms.length > 0 && <p className="small muted">{t("다른 이름")}: {data.synonyms.slice(0, 6).join(", ")}</p>}
               </section>
@@ -159,20 +158,3 @@ export default function Materials() {
   );
 }
 
-function GriBlock({ g, tUnit }: { g: Substance["gri"]; tUnit: TUnit }) {
-  const { t } = useTranslation();
-  if (!g) return null;
-  return (
-    <div className="stack" style={{ gap: 6 }}>
-      <h3>GRI-Mech 3.0 <span className="small muted">(Cantera)</span></h3>
-      {!g.available ? <p className="small muted">{g.message}</p> : !g.included ? <div className="notice">{g.message}</div> : (<>
-        <p className="small muted">{t("포함됨")}: <strong>{g.name}</strong> {g.ko && `(${g.ko})`} · {t("기체")} · {t("다항식 범위")} {fmt(g.T_min!, 4)}–{fmt(g.T_max!, 4)} K</p>
-        <table className="table num">
-          <thead><tr><th>{t("온도")}</th><th>Cp° (J/(mol·K))</th><th>H° (kJ/mol)</th><th>S° (J/(mol·K))</th></tr></thead>
-          <tbody>{g.rows!.map((r) => <tr key={r.T}><td>{fmt(r.T, 5)} K{tUnit === "C" && <span className="muted"> ({fmt(r.T - 273.15, 4)} °C)</span>}</td><td>{fmt(r.Cp, 4)}</td><td>{fmt(r.H / 1000, 5)}</td><td>{fmt(r.S, 5)}</td></tr>)}</tbody>
-        </table>
-        <p className="small muted">{t("H°는 생성엔탈피 기준(298.15 K에서 ΔHf°), S°는 1 bar 기준으로 변환한 값입니다.")} {g.reference}</p>
-      </>)}
-    </div>
-  );
-}

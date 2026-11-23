@@ -202,3 +202,72 @@ def test_api_reports_missing_library(client, monkeypatch):
     assert r.status_code == 503 and "설치" in r.json()["detail"]
     assert client.get(f"{API}/materials/status").json()["available"] is False
     assert client.get(f"{API}/health").status_code == 200  # 다른 기능은 영향 없음
+
+
+# ------------------------------------------------------------------ 라디칼·화학식 검증
+@pytest.mark.parametrize("q,cas,formula", [("OH", "3352-57-6", "OH"), ("하이드록실 라디칼", "3352-57-6", "OH"), ("hydroxyl radical", "3352-57-6", "OH"),
+                                           ("CH3", "2229-07-4", "CH3"), ("NH2", "13770-40-6", "NH2"), ("CN", "2074-87-5", "CN"),
+                                           ("H", "12385-13-6", "H")])
+def test_radicals_resolve_to_neutral_species(q, cas, formula):
+    md = td.resolve(q)
+    assert (md["cas"], md["formula"], md["charge"], md.get("radical")) == (cas, formula, 0, True)
+
+
+def test_every_radical_has_gas_thermo_data():
+    for f, (cas, _, _) in td.RADICALS.items():
+        p = td.properties(cas)
+        assert p["Hf"]["g"] is not None and p["S0"]["g"] is not None, f
+
+
+def test_formula_input_never_returns_a_different_compound():
+    with pytest.raises(td.NotFound, match="다른 화학식"):
+        td.resolve("C2")  # chemicals 는 에탄(C2H6)을 돌려주지만, 화학식이 다르므로 쓰지 않는다
+    assert td.resolve("C2H5OH")["cas"] == "64-17-5" and td.resolve("NaCl")["cas"] == "7647-14-5"
+
+
+def test_radical_reaction_uses_thermo_data():
+    r = run([S("H2", 1, "g", "reactant"), S("O2", 1, "g", "reactant"), S("OH", 2, "g", "product")])
+    assert r["standard"]["dH"] / 1e3 == pytest.approx(2 * 37.5, abs=0.5)  # 2 ΔHf°(OH), ATcT 37.5 kJ/mol
+    assert all(s["radical"] for s in r["species"] if s["formula"] == "OH")
+    with pytest.raises(td.ReactionError, match="기체 데이터만"):
+        run([S("OH", 1, "l", "reactant"), S("OH", 1, "g", "product")])
+    info = td.substance_info("OH")
+    assert info["name_ko"] == "하이드록실 라디칼" and info["phase_diagram"]["available"] is False
+
+
+# ------------------------------------------------------------------ 평형 조성
+METHANOL = [S("이산화탄소", 1, "g", "reactant"), S("수소", 3, "g", "reactant"), S("메탄올", 1, "g", "product"), S("물", 1, "g", "product")]
+
+
+def test_equilibrium_satisfies_K_and_matches_reference():
+    import math
+    T, P = 523.15, 5e6
+    r = td.calculate(METHANOL, T, P, equilibrium=True)
+    eq = r["equilibrium"]
+    x = {s["formula"]: s["x"] for s in eq["species"]}
+    kp = (x["CH4O"] * x["H2O"]) / (x["CO2"] * x["H2"] ** 3) * (P / 1e5) ** -2
+    assert math.log10(kp) == pytest.approx(r["at_T"]["log10K"], abs=1e-6)
+    # Cantera(GRI-Mech 3.0)로 같은 조건을 계산한 값: CO2 전환율 0.212
+    assert eq["state"] == "equilibrium" and eq["conversion"]["이산화탄소(g)"] == pytest.approx(0.212, abs=0.01)
+
+
+def test_equilibrium_haber_and_pressure_effect():
+    rx = [S("질소", 1, "g", "reactant"), S("수소", 3, "g", "reactant"), S("암모니아", 2, "g", "product")]
+    nh3 = lambda P: next(s["x"] for s in td.calculate(rx, 723.15, P, equilibrium=True)["equilibrium"]["species"] if s["formula"] == "H3N")  # noqa: E731
+    # 이상기체 평형(Cantera 계산값 0.252). 실측 평형(약 0.35)은 비이상성 때문에 더 높다.
+    assert nh3(2e7) == pytest.approx(0.252, abs=0.01)
+    assert nh3(2e7) > nh3(1e6) > nh3(1e5)  # 르 샤틀리에: 기체 몰수가 줄어드는 반응은 고압에서 유리
+
+
+def test_equilibrium_with_condensed_phase_is_all_or_nothing():
+    rx = [S("탄산칼슘", 1, "s", "reactant"), S("산화칼슘", 1, "s", "product"), S("이산화탄소", 1, "g", "product")]
+    hot = td.calculate(rx, 1250, 1e5, equilibrium=True)["equilibrium"]
+    cold = td.calculate(rx, 1000, 1e5, equilibrium=True)["equilibrium"]
+    assert hot["state"] == "complete" and hot["conversion"]["탄산칼슘(s)"] == pytest.approx(1)
+    assert cold["state"] == "none" and cold["conversion"]["탄산칼슘(s)"] == pytest.approx(0, abs=1e-9)
+
+
+def test_equilibrium_skipped_without_gases():
+    r = td.calculate([S("구리", 1, "s", "reactant"), S("산화구리", 1, "s", "product"), S("산소", 0.5, "g", "reactant")], 500, 1e5, equilibrium=True)
+    assert r["equilibrium"] is not None  # 산소가 기체라 계산됨
+    assert td.equilibrium_composition([{"phase": "s", "coef": 1, "side": "reactant", "index": 0, "name": "a", "formula": "A"}], 1e5, 0.0) is None

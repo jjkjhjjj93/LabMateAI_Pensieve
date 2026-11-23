@@ -12,11 +12,11 @@ import { fmt, fmtP, fmtT, fromK, P_UNITS, PUnit, T_UNITS, toK, toPa, TUnit } fro
 type Side = "reactant" | "product";
 type Row = { id: number; side: Side; name: string; coef: string; phase: "g" | "l" | "s"; adv: boolean; pressure: string; Hf: string; S0: string; Cp: string };
 type Issue = { level: "error" | "warning" | "info"; message: string; index?: number };
-type Source = "thermo" | "gri30";
-type Equilibrium = { scope: "reaction" | "all"; species: { name: string; ko: string; n0: number; n: number; x: number }[];
-  conversion: Record<string, number>; n_total_initial: number; n_total: number };
+type Equilibrium = { state: "equilibrium" | "complete" | "none"; extent: number; extent_max: number;
+  species: { index: number; name: string; name_ko: string; formula: string; phase: string; n0: number; n: number; x: number | null }[];
+  conversion: Record<string, number> };
 type Result = {
-  T: number; P: number; equation: string; source: Source; source_label: string; equilibrium: Equilibrium | null; extrapolated: boolean; dn_gas: number; pressure_term: number; spontaneous: boolean;
+  T: number; P: number; equation: string; equilibrium: Equilibrium | null; extrapolated: boolean; dn_gas: number; pressure_term: number; spontaneous: boolean;
   standard: { T: number; dH: number; dS: number; dG: number };
   at_T: { dH: number; dS_std: number; dG_std: number; log10K: number; K: number | null };
   at_TP: { dH: number; dS: number; dG: number };
@@ -28,12 +28,12 @@ type Result = {
 let seq = 0;
 const row = (side: Side, name = "", coef = "1", phase: Row["phase"] = "g"): Row =>
   ({ id: ++seq, side, name, coef, phase, adv: false, pressure: "", Hf: "", S0: "", Cp: "" });
-const EXAMPLES: { label: string; T: string; tUnit: TUnit; P: string; rows: Row[]; gasOnly?: boolean }[] = [
+const EXAMPLES: { label: string; T: string; tUnit: TUnit; P: string; rows: Row[] }[] = [
   { label: "메탄올 합성", T: "250", tUnit: "C", P: "50", rows: [row("reactant", "이산화탄소"), row("reactant", "수소", "3"), row("product", "메탄올"), row("product", "물")] },
   { label: "암모니아 합성(하버)", T: "450", tUnit: "C", P: "200", rows: [row("reactant", "질소"), row("reactant", "수소", "3"), row("product", "암모니아", "2")] },
   { label: "메탄 연소", T: "25", tUnit: "C", P: "1", rows: [row("reactant", "메탄"), row("reactant", "산소", "2"), row("product", "이산화탄소"), row("product", "물", "2", "l")] },
-  { label: "석회석 분해", gasOnly: false, T: "900", tUnit: "C", P: "1", rows: [row("reactant", "탄산칼슘", "1", "s"), row("product", "산화칼슘", "1", "s"), row("product", "이산화탄소")] },
-  { label: "CuO 수소 환원", gasOnly: false, T: "250", tUnit: "C", P: "1", rows: [row("reactant", "산화구리", "1", "s"), row("reactant", "수소"), row("product", "구리", "1", "s"), row("product", "물")] },
+  { label: "석회석 분해", T: "900", tUnit: "C", P: "1", rows: [row("reactant", "탄산칼슘", "1", "s"), row("product", "산화칼슘", "1", "s"), row("product", "이산화탄소")] },
+  { label: "CuO 수소 환원", T: "250", tUnit: "C", P: "1", rows: [row("reactant", "산화구리", "1", "s"), row("reactant", "수소"), row("product", "구리", "1", "s"), row("product", "물")] },
 ];
 const PH: [Row["phase"], string][] = [["g", "기체 (g)"], ["l", "액체 (l)"], ["s", "고체 (s)"]];
 
@@ -55,43 +55,25 @@ export default function Reaction() {
   const [errs, setErrs] = useState<{ issues: Issue[]; suggestion: number[] | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [projectId, setProjectId] = useState("");
-  const [source, setSource] = useState<Source>("thermo");
-  const [eqScope, setEqScope] = useState<"" | "reaction" | "all">("");
-  const [griList, setGriList] = useState<{ name: string; ko: string; stable: boolean }[]>([]);
-  const cantera = status.data?.cantera;
-  useEffect(() => {
-    if (source === "gri30" && !griList.length) api.get("/materials/gri-species").then(setGriList).catch(() => undefined);
-  }, [source, griList.length]);
-  const switchSource = (s2: Source) => {
-    setSource(s2); setRes(null); setErrs(null);
-    if (s2 === "gri30") {
-      const changed = rows.filter((r) => r.phase !== "g" && r.name.trim());
-      if (changed.length) {
-        setRows(rows.map((r) => ({ ...r, phase: "g" })));
-        toast.show(t("GRI-Mech 3.0은 기체만 다루므로 {{n}}개 물질의 상을 기체로 바꿨습니다.", { n: changed.length }));
-      }
-    } else setEqScope("");
-  };
+  const [withEq, setWithEq] = useState(true);
   const toast = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {  // 물질정보 화면에서 넘어온 물질을 반응물로 추가
     const add = params.get("add");
     if (add) { setRows([row("reactant", add), row("product", "")]); setRes(null); }
-    if (params.get("source") === "gri30") setSource("gri30");  // GRI-Mech 에만 있는 화학종(라디칼 등)
-    if (add || params.get("source")) setParams({}, { replace: true });
+    if (add) setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const upd = (id: number, patch: Partial<Row>) => { setRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r))); };
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
   const payload = () => ({
-    T: toK(Number(T), tUnit), P: toPa(Number(P), pUnit), source, equilibrium: source === "gri30" && eqScope ? eqScope : null,
+    T: toK(Number(T), tUnit), P: toPa(Number(P), pUnit), equilibrium: withEq,
     species: rows.filter((r) => r.name.trim()).map((r) => ({
       name: r.name.trim(), coef: Number(r.coef), phase: r.phase, side: r.side,
       pressure: r.phase === "g" && num(r.pressure) !== null ? toPa(Number(r.pressure), pUnit) : null,
-      Hf: r.adv && source === "thermo" ? num(r.Hf) : null, S0: r.adv && source === "thermo" ? num(r.S0) : null,
-      Cp: r.adv && source === "thermo" ? num(r.Cp) : null,
+      Hf: r.adv ? num(r.Hf) : null, S0: r.adv ? num(r.S0) : null, Cp: r.adv ? num(r.Cp) : null,
     })),
   });
   const valid = () => {
@@ -120,7 +102,7 @@ export default function Reaction() {
     if (pl.species.length < 2) return;
     setBusy(true);
     try {
-      const r = await api.post<{ coefficients: number[] }>("/reactions/balance", { species: pl.species, source });
+      const r = await api.post<{ coefficients: number[] }>("/reactions/balance", { species: pl.species });
       applyCoefs(r.coefficients);
       toast.show(t("계수를 맞췄습니다."));
     } catch (e: any) {
@@ -133,7 +115,7 @@ export default function Reaction() {
     setErrs(null);
   };
   const loadExample = (ex: typeof EXAMPLES[number]) => {
-    setRows(ex.rows.map((r) => ({ ...r, id: ++seq, phase: source === "gri30" ? "g" : r.phase }))); setT(ex.T); setTUnit(ex.tUnit); setP(ex.P); setPUnit("bar"); setRes(null); setErrs(null);
+    setRows(ex.rows.map((r) => ({ ...r, id: ++seq }))); setT(ex.T); setTUnit(ex.tUnit); setP(ex.P); setPUnit("bar"); setRes(null); setErrs(null);
   };
   const changeT = (u: TUnit) => { if (T.trim()) setT(String(Number(fromK(toK(Number(T), tUnit), u).toFixed(2)))); setTUnit(u); };
   const changeP = (u: PUnit) => {
@@ -147,20 +129,19 @@ export default function Reaction() {
     const lines = [
       `## 반응식`, `${res.equation}`, ``,
       `## 조건`, `- 온도: ${fmtT(res.T, tUnit)} (${fmt(res.T, 6)} K)`, `- 압력: ${fmtP(res.P, pUnit)}`, ``,
-      `- 데이터 출처: ${res.source_label}`, ``,
       `## 결과`, `| 항목 | 값 |`, `|---|---|`,
       `| ΔH (T) | ${kj(res.at_TP.dH)} kJ/mol |`, `| ΔS (T, P) | ${fmt(res.at_TP.dS, 5)} J/(mol·K) |`, `| ΔG (T, P) | ${kj(res.at_TP.dG)} kJ/mol |`,
       `| ΔG° (T) | ${kj(res.at_T.dG_std)} kJ/mol |`, `| log₁₀K (T) | ${fmt(res.at_T.log10K, 4)} |`,
       `| ΔH° (298.15 K) | ${kj(res.standard.dH)} kJ/mol |`, `| ΔS° (298.15 K) | ${fmt(res.standard.dS, 5)} J/(mol·K) |`, `| ΔG° (298.15 K) | ${kj(res.standard.dG)} kJ/mol |`,
       ``, res.equilibrium_T.length ? `ΔG° = 0 이 되는 온도: ${res.equilibrium_T.map((c) => `${fmt(c.T, 5)} K${c.extrapolated ? "(외삽)" : ""}`).join(", ")}` : "",
-      ...(res.equilibrium ? [``, `## 평형 조성 (Cantera, ${res.equilibrium.scope === "all" ? "GRI-Mech 53종 전체" : "반응식의 물질만"})`,
-        `| 화학종 | 초기 (mol) | 평형 (mol) | 몰분율 |`, `|---|---|---|---|`,
-        ...res.equilibrium.species.map((x) => `| ${x.name}${x.ko ? ` (${x.ko})` : ""} | ${fmt(x.n0, 4)} | ${fmt(x.n, 4)} | ${fmt(x.x, 4)} |`),
+      ...(res.equilibrium ? [``, `## 평형 조성 (반응물을 계수만큼 넣은 경우)`,
+        `| 물질 | 초기 (mol) | 평형 (mol) | 기체 몰분율 |`, `|---|---|---|---|`,
+        ...res.equilibrium.species.map((x) => `| ${x.name_ko || x.name} (${x.formula}, ${x.phase}) | ${fmt(x.n0, 4)} | ${fmt(x.n, 4)} | ${x.x === null ? "—" : fmt(x.x, 4)} |`),
         ...Object.entries(res.equilibrium.conversion).map(([k, v]) => `- ${k} 전환율: ${fmt(v * 100, 3)} %`)] : []),
       ``, `## 물질 데이터`, `| 물질 | 상 | 계수 | ΔHf° (kJ/mol) | S° (J/(mol·K)) | 출처 |`, `|---|---|---|---|---|---|`,
       ...res.species.map((s) => `| ${s.name_ko || s.name} (${s.formula}) | ${s.phase} | ${s.side === "reactant" ? "-" : "+"}${s.coef} | ${kj(s.Hf)} | ${fmt(s.S0, 5)} | ${s.Hf_source} |`),
       ``, ...res.issues.filter((i) => i.level !== "error").map((i) => `> ${i.message}`),
-      ``, `_PENSIEVE 반응정보에서 계산 (${res.source_label}, ${todayStr()})_`,
+      ``, `_PENSIEVE 반응정보에서 계산 (thermo·chemicals 데이터, ${todayStr()})_`,
     ];
     try {
       const n = await api.post("/notes", {
@@ -185,28 +166,22 @@ export default function Reaction() {
         return (
           <div key={r.id}>
             <div className="rx-row">
-              <SubstanceInput value={r.name} onChange={(v) => upd(r.id, { name: v })} label={t("물질명")}
-                placeholder={source === "gri30" ? t("GRI-Mech 화학종 (예: CH4, 메탄올, OH)") : t("물질명 (예: 수소, CO2)")}
-                extra={source === "gri30" ? griList.map((g) => ({ value: g.name, label: g.ko })) : undefined} />
+              <SubstanceInput value={r.name} onChange={(v) => upd(r.id, { name: v })} label={t("물질명")} placeholder={t("물질명 (예: 수소, CO2, OH)")} />
               <input className="input num" type="number" min="0" step="any" aria-label={t("계수")} title={t("계수")} value={r.coef} onChange={(e) => upd(r.id, { coef: e.target.value })} />
-              <select className="select" aria-label={t("상")} value={r.phase} disabled={source === "gri30"}
-                title={source === "gri30" ? t("GRI-Mech 3.0은 기체 데이터만 있습니다") : undefined}
-                onChange={(e) => upd(r.id, { phase: e.target.value as Row["phase"] })}>
+              <select className="select" aria-label={t("상")} value={r.phase} onChange={(e) => upd(r.id, { phase: e.target.value as Row["phase"] })}>
                 {PH.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
               </select>
               <button type="button" className={"btn sm" + (r.adv ? " on" : "")} aria-pressed={r.adv} aria-expanded={r.adv} onClick={() => upd(r.id, { adv: !r.adv })}
-                title={source === "gri30" ? t("분압 입력") : t("분압, 문헌값 직접 입력")}>{source === "gri30" ? t("분압") : t("직접 입력")}</button>
+                title={t("분압, 문헌값 직접 입력")}>{t("직접 입력")}</button>
               <button type="button" className="icon-btn" aria-label={`${r.name || t("물질")} ${t("삭제")}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}>✕</button>
             </div>
             {r.adv && (
               <div className="rx-adv">
                 <label className="field"><span>{t("분압")} ({pUnit})</span><input className="input" type="number" min="0" step="any" disabled={r.phase !== "g"}
                   placeholder={r.phase === "g" ? t("비우면 전체 압력") : t("기체만")} value={r.pressure} onChange={(e) => upd(r.id, { pressure: e.target.value })} /></label>
-                {source === "thermo" && <>
                 <label className="field"><span>ΔHf° (kJ/mol)</span><input className="input" type="number" step="any" placeholder={t("데이터베이스 값")} value={r.Hf} onChange={(e) => upd(r.id, { Hf: e.target.value })} /></label>
                 <label className="field"><span>S° (J/(mol·K))</span><input className="input" type="number" step="any" min="0" placeholder={t("데이터베이스 값")} value={r.S0} onChange={(e) => upd(r.id, { S0: e.target.value })} /></label>
                 <label className="field"><span>Cp (J/(mol·K), {t("상수")})</span><input className="input" type="number" step="any" min="0" placeholder={t("데이터베이스 상관식")} value={r.Cp} onChange={(e) => upd(r.id, { Cp: e.target.value })} /></label>
-                </>}
               </div>
             )}
             {rowIssues.map((i, k) => <p key={k} className="small" style={{ color: "var(--color-danger)", margin: "2px 0" }} role="alert">{i.message}</p>)}
@@ -227,33 +202,9 @@ export default function Reaction() {
       {status.loading ? <Skeleton /> : status.data && !status.data.available ? <ThermoMissing message={status.data.message} /> : (
         <div className="stack" style={{ gap: 24 }}>
           <section className="card stack" aria-label={t("반응 입력")}>
-            <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 6 }}>
-              <legend className="small" style={{ fontWeight: 600, marginBottom: 4 }}>{t("열역학 데이터 출처")}</legend>
-              <div className="row" role="radiogroup">
-                <label className={"btn" + (source === "thermo" ? " on" : "")}><input type="radio" className="sr-only" name="src" checked={source === "thermo"} onChange={() => switchSource("thermo")} />
-                  thermo · chemicals <span className="small muted">{t("(약 7만 종, 기체·액체·고체)")}</span></label>
-                <label className={"btn" + (source === "gri30" ? " on" : "")} title={cantera && !cantera.available ? cantera.message : undefined}
-                  style={cantera && !cantera.available ? { opacity: 0.55, cursor: "not-allowed" } : undefined}>
-                  <input type="radio" className="sr-only" name="src" checked={source === "gri30"} disabled={!cantera?.available} onChange={() => switchSource("gri30")} />
-                  Cantera GRI-Mech 3.0 <span className="small muted">{t("(기체 {{n}}종, NASA 다항식)", { n: cantera?.species_count ?? 53 })}</span></label>
-              </div>
-              {cantera && !cantera.available && <p className="small muted">{cantera.message}</p>}
-              {source === "gri30" && (
-                <details className="small">
-                  <summary className="muted" style={{ cursor: "pointer" }}>{t("GRI-Mech 3.0에 들어 있는 화학종 보기")} ({griList.length})</summary>
-                  <p className="muted" style={{ margin: "6px 0" }}>{t("목록에 없는 물질은 계산하지 않고 ‘GRI-Mech 3.0에 없는 물질’이라고 알려줍니다. 라디칼·원자는 이름(OH, CH3 등)을 그대로 입력하세요.")}</p>
-                  <div className="row" style={{ gap: 4 }}>{griList.map((g) => (
-                    <span key={g.name} className={"tag " + (g.stable ? "" : "neutral")} title={g.ko}>{g.name}</span>))}</div>
-                </details>
-              )}
-            </fieldset>
             <div className="row">
               <span className="small muted">{t("예시")}:</span>
-              {EXAMPLES.map((ex) => {
-                const off = source === "gri30" && ex.gasOnly === false;
-                return <button key={ex.label} type="button" className="chip" disabled={off} style={off ? { opacity: 0.45, cursor: "not-allowed" } : undefined}
-                  title={off ? t("고체가 포함되어 GRI-Mech 3.0으로는 계산할 수 없습니다") : undefined} onClick={() => loadExample(ex)}>{t(ex.label)}</button>;
-              })}
+              {EXAMPLES.map((ex) => <button key={ex.label} type="button" className="chip" onClick={() => loadExample(ex)}>{t(ex.label)}</button>)}
             </div>
             <div className="two-col">{side("reactant")}{side("product")}</div>
             <div className="row" style={{ alignItems: "flex-end" }}>
@@ -265,14 +216,7 @@ export default function Reaction() {
                   <select className="select" aria-label={t("압력 단위")} value={pUnit} onChange={(e) => changeP(e.target.value as PUnit)}>{P_UNITS.map((u) => <option key={u.v} value={u.v}>{u.label}</option>)}</select></span></label>
               <button className="btn primary" onClick={calc} disabled={busy}>{busy ? t("계산 중…") : t("계산")}</button>
               <button className="btn" onClick={autoBalance} disabled={busy}>{t("계수 자동 맞추기")}</button>
-              {source === "gri30" && (
-                <label className="field"><span>{t("평형 조성 (Cantera)")}</span>
-                  <select className="select" value={eqScope} onChange={(e) => setEqScope(e.target.value as typeof eqScope)}>
-                    <option value="">{t("계산 안 함")}</option>
-                    <option value="reaction">{t("반응식의 물질만")}</option>
-                    <option value="all">{t("GRI-Mech 53종 전체 (부반응 포함)")}</option>
-                  </select></label>
-              )}
+              <label className="row small"><input type="checkbox" checked={withEq} onChange={(e) => setWithEq(e.target.checked)} /> {t("평형 조성도 계산")}</label>
             </div>
             <p className="small muted">{t("기체는 이상기체로 가정하고, 분압을 비우면 각 기체가 전체 압력에 있다고 봅니다. 고체·액체의 압력 효과는 무시합니다. 데이터베이스에 값이 없으면 ‘직접 입력’에 문헌값을 넣으세요.")}</p>
             {generalErrs.length > 0 && (
@@ -293,10 +237,7 @@ export default function Reaction() {
             <section className="card stack" aria-label={t("계산 결과")}>
               <div className="panel-title" style={{ marginBottom: 0 }}>
                 <h2 className="num">{res.equation}</h2>
-                <span className="row" style={{ gap: 6 }}>
-                  <span className="tag info">{res.source_label}</span>
-                  {res.extrapolated && <span className="tag warn">{t("열용량 외삽 포함")}</span>}
-                </span>
+                {res.extrapolated && <span className="tag warn">{t("열용량 외삽 포함")}</span>}
               </div>
               <p className="small muted">{(["reactant", "product"] as Side[]).map((sd) => res.species.filter((x) => x.side === sd)
                 .map((x) => `${Math.abs(x.coef - 1) < 1e-12 ? "" : fmt(x.coef, 4) + " "}${x.name_ko || x.name}(${x.phase})`).join(" + ")).join(" → ")}</p>
@@ -359,24 +300,32 @@ export default function Reaction() {
 
 function EquilibriumTable({ eq }: { eq: Equilibrium }) {
   const { t } = useTranslation();
-  const max = Math.max(...eq.species.map((s) => s.x), 1e-12);
+  const gasMax = Math.max(...eq.species.map((s) => s.x ?? 0), 1e-12);
+  const STATE: Record<Equilibrium["state"], string> = {
+    equilibrium: "평형에서 반응물과 생성물이 함께 존재합니다.",
+    complete: "평형상수가 커서 한계 반응물이 모두 소모될 때까지 진행합니다.",
+    none: "평형상수가 작아 정반응이 거의 일어나지 않습니다.",
+  };
   return (
     <div className="stack" style={{ gap: 6 }}>
-      <h3>{t("평형 조성")} <span className="small muted">— Cantera, {eq.scope === "all" ? t("GRI-Mech 53종 전체") : t("반응식의 물질만")}</span></h3>
-      <div className="row small">{Object.entries(eq.conversion).map(([k, v]) => <span key={k} className="tag">{k} {t("전환율")} {fmt(v * 100, 3)} %</span>)}</div>
+      <h3>{t("평형 조성")} <span className="small muted">— {t("반응물을 계수만큼(mol) 넣었을 때")}</span></h3>
+      <div className="row small">
+        <span className="muted">{t(STATE[eq.state])}</span>
+        {Object.entries(eq.conversion).map(([k, v]) => <span key={k} className="tag">{k} {t("전환율")} {fmt(v * 100, 3)} %</span>)}
+      </div>
       <div className="table-wrap"><table className="table num">
-        <thead><tr><th>{t("화학종")}</th><th>{t("초기 (mol)")}</th><th>{t("평형 (mol)")}</th><th style={{ width: "38%" }}>{t("몰분율")}</th></tr></thead>
+        <thead><tr><th>{t("물질")}</th><th>{t("초기 (mol)")}</th><th>{t("평형 (mol)")}</th><th style={{ width: "38%" }}>{t("기체 몰분율")}</th></tr></thead>
         <tbody>{eq.species.map((s) => (
-          <tr key={s.name}>
-            <td>{s.name} <span className="muted">{s.ko}</span></td><td>{fmt(s.n0, 4)}</td><td>{fmt(s.n, 4)}</td>
-            <td><div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
-              <div style={{ flex: 1, height: 8, background: "var(--chart-grid)", borderRadius: 4 }} aria-hidden="true">
-                <div style={{ width: `${(s.x / max) * 100}%`, height: 8, background: "var(--chart-series-1)", borderRadius: 4 }} /></div>
-              <span style={{ minWidth: 64, textAlign: "right" }}>{fmt(s.x * 100, 3)} %</span></div></td>
+          <tr key={s.index}>
+            <td>{s.name_ko || s.name} <span className="muted">{s.formula}({s.phase})</span></td><td>{fmt(s.n0, 4)}</td><td>{fmt(s.n, 4)}</td>
+            <td>{s.x === null ? <span className="muted">{t("응축상")}</span> : (
+              <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
+                <div style={{ flex: 1, height: 8, background: "var(--chart-grid)", borderRadius: 4 }} aria-hidden="true">
+                  <div style={{ width: `${(s.x / gasMax) * 100}%`, height: 8, background: "var(--chart-series-1)", borderRadius: 4 }} /></div>
+                <span style={{ minWidth: 64, textAlign: "right" }}>{fmt(s.x * 100, 3)} %</span></div>)}</td>
           </tr>))}</tbody>
       </table></div>
-      <p className="small muted">{t("반응물을 계수만큼(mol) 넣고 입력한 온도·전체 압력에서 깁스 에너지를 최소화한 이상기체 평형입니다. 고압에서는 비이상성 때문에 실제 평형과 차이가 날 수 있습니다.")}
-        {eq.scope === "all" && " " + t("53종 전체를 허용하면 반응 속도상 생기지 않는 부산물(예: 메탄)이 열역학적으로 우세하게 나올 수 있습니다. 실제 공정의 선택성은 촉매·반응 속도가 결정합니다.")}</p>
+      <p className="small muted">{t("입력한 온도·전체 압력에서 이 반응 하나만 일어난다고 보고 구한 이상기체 평형입니다(고체·액체는 순수 상). 다른 부반응, 반응 속도, 고압의 비이상성은 반영하지 않습니다.")}</p>
     </div>
   );
 }
