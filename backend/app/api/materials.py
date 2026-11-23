@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from ..services import thermo_data as td
+from ..services import gri_mech as gm, thermo_data as td
 
 router = APIRouter()
 
@@ -16,15 +16,23 @@ def _call(fn, *a, **k):
         raise HTTPException(404, {"message": str(e), "suggestions": e.suggestions})
     except td.ReactionError as e:
         raise HTTPException(422, {"message": str(e), "issues": e.issues, "suggestion": e.suggestion})
+    except gm.CanteraUnavailable as e:
+        raise HTTPException(503, str(e))
 
 
 @router.get("/materials/status")
 def status():
+    cantera = gm.available()
     try:
         td._libs()
     except td.ThermoUnavailable as e:
-        return {"available": False, "coolprop": False, "message": str(e)}
-    return {"available": True, "coolprop": bool(td._coolprop_map()), "coolprop_fluids": len(td._coolprop_map())}
+        return {"available": False, "coolprop": False, "message": str(e), "cantera": cantera}
+    return {"available": True, "coolprop": bool(td._coolprop_map()), "coolprop_fluids": len(td._coolprop_map()), "cantera": cantera}
+
+
+@router.get("/materials/gri-species")
+def gri_species():
+    return _call(gm.species_list)
 
 
 @router.get("/materials/suggest")
@@ -63,6 +71,8 @@ class ReactionIn(BaseModel):
     P: float = Field(1e5, ge=1, le=1e10)          # Pa
     T_min: float | None = Field(None, ge=1, le=6000)
     T_max: float | None = Field(None, ge=1, le=6000)
+    source: str = Field("thermo", pattern="^(thermo|gri30)$")
+    equilibrium: str | None = Field(None, pattern="^(reaction|all)$")
 
     @model_validator(mode="after")
     def _range(self):
@@ -74,13 +84,14 @@ class ReactionIn(BaseModel):
 @router.post("/reactions/calculate")
 def calculate(body: ReactionIn):
     rng = (body.T_min, body.T_max) if (body.T_min is not None and body.T_max is not None) else None
-    return _call(td.calculate, [s.model_dump() for s in body.species], body.T, body.P, rng)
+    return _call(td.calculate, [s.model_dump() for s in body.species], body.T, body.P, rng, body.source, body.equilibrium)
 
 
 class BalanceIn(BaseModel):
     species: list[SpeciesIn] = Field(min_length=2, max_length=12)
+    source: str = Field("thermo", pattern="^(thermo|gri30)$")
 
 
 @router.post("/reactions/balance")
 def balance(body: BalanceIn):
-    return {"coefficients": _call(td.balance, [{"name": s.name, "side": s.side} for s in body.species])}
+    return {"coefficients": _call(td.balance, [{"name": s.name, "side": s.side} for s in body.species], body.source)}

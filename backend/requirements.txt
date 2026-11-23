@@ -16,6 +16,7 @@ pytest>=8
 thermo>=0.6.1
 chemicals>=1.5.2
 CoolProp>=8.1
+cantera>=3.2,<3.3   # GRI-Mech 3.0 (gri30.yaml 내장)
 # 선택 설치:
 #   sentence-transformers  (로컬 임베딩 모델, EMBEDDING_PROVIDER=sentence-transformers)
 #   psycopg[binary]        (PostgreSQL)

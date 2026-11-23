@@ -91,7 +91,8 @@ def _resolve(q: str) -> dict:
                        suggest_names(raw))
     ko = raw if raw in aliases() else next((k for k, v in aliases().items() if v in (m.CASs, m.common_name)), "")
     return {"cas": m.CASs, "name": m.common_name or m.iupac_name or key, "name_ko": ko, "iupac_name": m.iupac_name or "",
-            "formula": m.formula, "mw": _num(m.MW), "smiles": m.smiles or "", "synonyms": list(m.synonyms or [])[:8]}
+            "formula": m.formula, "mw": _num(m.MW), "smiles": m.smiles or "", "synonyms": list(m.synonyms or [])[:8],
+            "charge": int(m.charge or 0)}
 
 
 def resolve(q: str) -> dict:
@@ -455,11 +456,57 @@ def phase_at(cas: str, T: float, P: float) -> dict:
     return out("unknown", "삼중점·증기압 데이터가 부족해 판단하지 못했습니다.")
 
 
+def gri_block(q: str, cas: str | None) -> dict:
+    """GRI-Mech 3.0 포함 여부와 기체 열역학 표. Cantera 가 없으면 available=False."""
+    from . import gri_mech as gm
+
+    st = gm.available()
+    if not st["available"]:
+        return {"available": False, "message": st["message"]}
+    try:
+        name = gm.find(q, cas)
+    except gm.NotInMechanism:
+        return {"available": True, "included": False,
+                "message": f"{gm.MECH_LABEL}에 없는 물질입니다. ({gm.MECH_LABEL}에는 C·H·O·N 연소 화학종 {len(gm.species_names())}종의 기체만 들어 있습니다.)"}
+    return {"available": True, "included": True, **gm.table(name)}
+
+
+def _gri_only_name(q: str, md: dict | None) -> str | None:
+    """입력이 GRI 화학종 이름과 정확히 같고, chemicals 가 찾은 물질과 다른 화학종이면 그 GRI 이름.
+    예: "OH" → chemicals 는 수산화 이온(HO⁻)을 찾지만 GRI-Mech 의 OH 는 하이드록실 라디칼이다."""
+    from . import gri_mech as gm
+
+    if not gm.available()["available"]:
+        return None
+    name = gm.exact_name(q)
+    if not name:
+        return None
+    if md is None or gm.GRI_TO_CAS.get(name) != md["cas"]:
+        return name
+    return None
+
+
 def substance_info(q: str) -> dict:
-    md = resolve(q)
+    try:
+        md = resolve(q)
+    except NotFound:
+        md = None
+    gri_only = _gri_only_name(q, md)
+    if md is None and not gri_only:
+        resolve(q)  # NotFound 를 다시 던진다(제안 목록 포함)
+    if gri_only:
+        # 라디칼·원자처럼 GRI-Mech 에만 있는 화학종(OH, CH3 …)은 GRI 데이터만 보여준다
+        from . import gri_mech as gm
+
+        name = gri_only
+        empty = {"series": [], "points": [], "regions": [], "available": False,
+                 "notes": [f"{gm.MECH_LABEL}의 기체 열역학 데이터만 있는 화학종이라 상평형도를 그릴 수 없습니다."]}
+        return {"cas": gm.GRI_TO_CAS.get(name, ""), "name": name, "name_ko": gm.KO.get(name, ""), "iupac_name": "", "formula": name,
+                "mw": None, "smiles": "", "synonyms": [], "properties": None, "coolprop_fluid": None,
+                "phase_diagram": empty, "gri": gri_block(q, None), "charge": 0}
     p = properties(md["cas"])
     return {**md, "properties": {k: v for k, v in p.items() if k != "coolprop_fluid"}, "coolprop_fluid": p["coolprop_fluid"],
-            "phase_diagram": phase_diagram(md["cas"])}
+            "phase_diagram": phase_diagram(md["cas"]), "gri": gri_block(q, md["cas"])}
 
 
 # ------------------------------------------------------------------ 반응 열역학
@@ -521,6 +568,11 @@ def _cp_terms(sp: dict, T: float) -> tuple[float, float]:
     """(∫Cp dT, ∫Cp/T dT) from 298.15 K to T."""
     if abs(T - T0) < 1e-9:
         return 0.0, 0.0
+    if sp.get("_gri"):
+        from . import gri_mech as gm
+
+        a = gm.thermo(sp["_gri"], T)
+        return a["H"] - sp["Hf"], a["S"] - sp["S0"]
     if sp.get("cp_const") is not None:
         cp = sp["cp_const"]
         return cp * (T - T0), cp * math.log(T / T0)
@@ -536,6 +588,13 @@ def _cp_terms(sp: dict, T: float) -> tuple[float, float]:
 
 def _extrapolated(species, T: float) -> bool:
     for sp in species:
+        if sp.get("_gri"):
+            from . import gri_mech as gm
+
+            lo, hi = sp["_gri_range"]
+            if not (lo - gm.T_TOL <= T <= hi):
+                return True
+            continue
         lim = _cp_limits(sp) if sp.get("cp_const") is None else None
         if lim and not (lim[0] - 1e-6 <= T <= lim[1] + 1e-6 and lim[0] - 1e-6 <= T0 <= lim[1] + 1e-6):
             return True
@@ -551,21 +610,93 @@ def _element_balance(species) -> dict:
     return {el: v for el, v in bal.items() if abs(v) > 1e-9}
 
 
-def balance(entries: list[dict]) -> list[float]:
+def balance(entries: list[dict], source: str = "thermo") -> list[float]:
     """반응물·생성물 화학식으로 최소 정수 계수를 구한다."""
+    atoms = []
+    for e in entries:
+        if source == "gri30":
+            from . import gri_mech as gm
+
+            md = None
+            if not gm.exact_name(e["name"]):
+                try:
+                    md = resolve(e["name"])
+                except (NotFound, ThermoUnavailable):
+                    md = None
+            try:
+                atoms.append(gm.composition(gm.find(e["name"], md["cas"] if md else None)))
+            except gm.NotInMechanism as nf:
+                raise ReactionError([{"level": "error", "message": str(nf)}]) from nf
+        else:
+            atoms.append(atoms_of(resolve(e["name"])["formula"]))
+    return _balance_atoms(atoms, [e["side"] for e in entries])
+
+
+def _balance_atoms(atoms: list[dict], sides: list[str]) -> list[float]:
     _libs()
     from chemicals.reaction import balance_stoichiometry, stoichiometric_matrix
 
-    species = [{**resolve(e["name"]), "side": e["side"]} for e in entries]
-    atoms = [atoms_of(s["formula"]) for s in species]
     try:
-        coefs = balance_stoichiometry(stoichiometric_matrix(atoms, [s["side"] == "reactant" for s in species]))
+        coefs = balance_stoichiometry(stoichiometric_matrix(atoms, [s == "reactant" for s in sides]))
     except Exception as e:  # noqa: BLE001
         raise ReactionError([{"level": "error", "message": f"계수를 자동으로 맞출 수 없습니다 ({type(e).__name__}). 반응물과 생성물을 확인하세요."}]) from e
     coefs = [_num(c) for c in coefs]
     if not coefs or any(c is None or c <= 0 for c in coefs):
         raise ReactionError([{"level": "error", "message": "양의 계수로 균형을 맞출 수 없습니다. 반응물·생성물 구성을 확인하세요."}])
     return coefs
+
+
+def _prepare_gri(entries: list[dict], T: float, P: float, issues: list[dict]) -> list[dict]:
+    """GRI-Mech 3.0(Cantera) 데이터로 준비. 메커니즘에 없는 물질은 다른 데이터로 대신하지 않는다."""
+    from . import gri_mech as gm
+
+    species = []
+    for i, e in enumerate(entries):
+        label = e.get("name", "").strip() or f"{i + 1}번째 물질"
+        md = None
+        if not gm.exact_name(label):
+            try:
+                md = resolve(e["name"])
+            except (NotFound, ThermoUnavailable):
+                md = None
+        try:
+            name = gm.find(label, md["cas"] if md else None)
+        except gm.NotInMechanism as nf:
+            issues.append({"level": "error", "message": str(nf), "index": i})
+            continue
+        ph = e.get("phase", "g")
+        if ph != "g":
+            issues.append({"level": "error", "index": i, "message":
+                           f"{label}: {gm.MECH_LABEL}은(는) 기체 상태 데이터만 제공합니다. 상을 기체로 바꾸거나 데이터 출처를 thermo·chemicals로 바꾸세요."})
+            continue
+        t0 = gm.thermo(name, T0)
+        sp = {"index": i, "side": e["side"], "coef": float(e["coef"]), "phase": "g", "atoms": gm.composition(name),
+              "name": name, "name_ko": gm.KO.get(name, ""), "cas": gm.GRI_TO_CAS.get(name) or (md["cas"] if md else ""),
+              "formula": name, "_gri": name, "_gri_range": (t0["T_min"], t0["T_max"]),
+              "pressure": float(e["pressure"]) if e.get("pressure") else P, "notes": [],
+              "Hf": t0["H"], "S0": t0["S"], "Cp298": t0["Cp"],
+              "Hf_source": f"{gm.MECH_LABEL} (NASA 다항식)", "S0_source": f"{gm.MECH_LABEL} (1 atm→1 bar 변환)",
+              "Cp_source": f"{gm.MECH_LABEL} (NASA 다항식)"}
+        if any(e.get(k) is not None for k in ("Hf", "S0", "Cp")):
+            sp["notes"].append(f"{gm.MECH_LABEL} 데이터를 사용하므로 직접 입력한 ΔHf°·S°·Cp는 쓰지 않았습니다.")
+        if name not in gm.STABLE:
+            sp["notes"].append(f"{name}({gm.KO.get(name, '')})은(는) 라디칼·원자 화학종입니다.")
+        lo, hi = sp["_gri_range"]
+        if not (lo - gm.T_TOL <= T <= hi):
+            sp["notes"].append(f"NASA 다항식 적용 범위({lo:.0f}–{hi:.0f} K) 밖이라 외삽했습니다.")
+        if sp["cas"]:
+            try:
+                ph_now = phase_at(sp["cas"], T, sp["pressure"])
+                if ph_now["phase"] in ("liquid", "solid"):
+                    msg = (f"이 조건(T, P)에서 순수 {label}의 평형 상태는 {PHASE_KO[ph_now['phase']]}입니다. "
+                           f"{gm.MECH_LABEL}은 기체 데이터만 있으므로, 응축상 반응이면 데이터 출처를 thermo·chemicals로 바꾸세요.")
+                    if not e.get("pressure"):
+                        msg += " (분압을 비워 전체 압력으로 판정했습니다. 혼합물에서는 분압을 넣어 확인하세요.)"
+                    sp["notes"].append(msg)
+            except Exception:  # noqa: BLE001 — 상 판정은 참고용
+                pass
+        species.append(sp)
+    return species
 
 
 def _prepare(entries: list[dict], T: float, P: float, issues: list[dict]) -> list[dict]:
@@ -578,6 +709,11 @@ def _prepare(entries: list[dict], T: float, P: float, issues: list[dict]) -> lis
             issues.append({"level": "error", "message": str(nf), "index": i})
             continue
         ph = e.get("phase", "g")
+        if md.get("charge"):
+            issues.append({"level": "error", "index": i, "message":
+                           f"‘{label}’은(는) 이온({md['formula']}, {md['name']})으로 인식되었습니다. 이온 반응은 지원하지 않습니다. "
+                           f"라디칼(예: OH)을 뜻했다면 데이터 출처를 Cantera GRI-Mech 3.0으로 바꾸세요."})
+            continue
         cas = md["cas"]
         props = properties(cas)
         atoms = atoms_of(md["formula"])
@@ -649,10 +785,18 @@ def _state(species, T):
     return dH, dS
 
 
-def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, float] | None = None) -> dict:
+def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, float] | None = None,
+              source: str = "thermo", equilibrium: str | None = None) -> dict:
     """반응 열역학. entries: [{name, coef, phase(g|l|s), side(reactant|product), pressure?(Pa), Hf?(kJ/mol), S0?, Cp?}]
-    T(K), P(Pa). 기체는 이상기체, 응축상의 압력 효과는 무시한다."""
-    _libs()
+    T(K), P(Pa). 기체는 이상기체, 응축상의 압력 효과는 무시한다.
+    source: 'thermo'(thermo·chemicals) | 'gri30'(Cantera GRI-Mech 3.0, 기체 53종).
+    equilibrium: None | 'reaction' | 'all' — GRI-Mech 사용 시 평형 조성 계산 범위."""
+    if source == "gri30":
+        from . import gri_mech as gm
+
+        gm._ct()
+    else:
+        _libs()
     issues: list[dict] = []
     if not any(e["side"] == "reactant" for e in entries) or not any(e["side"] == "product" for e in entries):
         raise ReactionError([{"level": "error", "message": "반응물과 생성물을 각각 하나 이상 입력하세요."}])
@@ -662,7 +806,7 @@ def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, flo
         raise ReactionError([{"level": "error", "message": "압력은 1 Pa–10 GPa 범위로 입력하세요."}])
     if any(float(e["coef"]) <= 0 for e in entries):
         raise ReactionError([{"level": "error", "message": "계수는 0보다 커야 합니다."}])
-    species = _prepare(entries, T, P, issues)
+    species = (_prepare_gri if source == "gri30" else _prepare)(entries, T, P, issues)
     if any(i["level"] == "error" for i in issues):
         raise ReactionError(issues)
     unbalanced = _element_balance(species)
@@ -670,7 +814,7 @@ def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, flo
         detail = ", ".join(f"{el} {v:+g}" for el, v in sorted(unbalanced.items()))
         suggestion = None
         try:
-            suggestion = balance([{"name": e["name"], "side": e["side"]} for e in entries])
+            suggestion = _balance_atoms([sp["atoms"] for sp in species], [sp["side"] for sp in species])
         except ReactionError:
             pass
         raise ReactionError([{"level": "error", "message": f"원소 수지가 맞지 않습니다 (생성물 − 반응물: {detail}). 계수를 확인하세요."}],
@@ -703,6 +847,16 @@ def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, flo
         for n in sp["notes"]:
             issues.append({"level": "warning", "index": sp["index"], "message": n})
     issues.append({"level": "info", "message": "기체는 이상기체로, 고체·액체의 압력 효과는 무시했습니다. 반응 속도(활성화 에너지)는 고려하지 않습니다."})
+    eq = None
+    if source == "gri30" and equilibrium in ("reaction", "all"):
+        from . import gri_mech as gm
+
+        try:
+            eq = gm.equilibrium(species, T, P, equilibrium)
+            if any(sp["phase"] == "g" and sp["pressure"] != P for sp in species):
+                issues.append({"level": "info", "message": "평형 조성은 반응물을 계수만큼 넣고 전체 압력에서 구했습니다(입력한 분압은 쓰지 않음)."})
+        except Exception as ex:  # noqa: BLE001
+            issues.append({"level": "warning", "message": f"평형 조성을 계산하지 못했습니다 ({type(ex).__name__})."})
 
     def sp_out(sp):
         return {k: sp[k] for k in ("index", "name", "name_ko", "cas", "formula", "side", "coef", "phase", "pressure", "Hf", "S0",
@@ -722,6 +876,9 @@ def calculate(entries: list[dict], T: float, P: float, t_range: tuple[float, flo
         "species": [sp_out(sp) for sp in species],
         "issues": issues,
         "equation": _equation(species),
+        "source": source,
+        "source_label": "Cantera GRI-Mech 3.0" if source == "gri30" else "thermo·chemicals",
+        "equilibrium": eq,
     }
 
 
