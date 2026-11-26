@@ -153,3 +153,74 @@ def test_partial_failure_is_not_an_error_but_total_failure_is(db, serve):
     routes[URL] = (404, b"")
     ical._cache.clear()
     assert "재설정" in gcal.events(db, now=thursday)["error"]
+
+
+# ---- 통합 캘린더: Google + 내 일정 + 할 일 마감 + 마일스톤 + 노트 ----
+def test_integrated_range_merges_all_layers(client, db, serve):
+    from app.models import Milestone, Note, Project, Todo
+
+    routes, _ = serve
+    routes[URL] = (200, ICS)
+    client.put(f"{API}/settings", json={"values": {"calendar_ical_urls": URL}})
+    p = Project(name="촉매 프로젝트")
+    db.add(p)
+    db.commit()
+    db.add_all([Todo(title="초록 제출", due_date=datetime(2026, 11, 30).date(), project_id=p.id),
+                Todo(title="범위 밖", due_date=datetime(2027, 1, 5).date()),
+                Milestone(project_id=p.id, title="1차 실험 완료", due_date=datetime(2026, 11, 28).date()),
+                Note(title="XRD 측정", note_date=datetime(2026, 11, 27).date(), project_id=p.id)])
+    db.commit()
+    ev = client.post(f"{API}/calendar/events", json={"title": "학회 발표 연습", "start": "2026-11-30T16:00", "end": "2026-11-30T17:30",
+                                                     "location": "세미나실", "project_id": p.id}).json()
+    assert ev["kind"] == "event" and ev["start"] == "2026-11-30T16:00:00+09:00" and ev["editable"] and ev["project"] == "촉매 프로젝트"
+    trip = client.post(f"{API}/calendar/events", json={"title": "학회 출장", "start": "2026-11-29", "end": "2026-12-01", "all_day": True}).json()
+    assert trip["start"] == "2026-11-29" and trip["end"] == "2026-12-02"  # 마지막 날 포함 → 배타적 끝
+
+    r = client.get(f"{API}/calendar/range", params={"start": "2026-11-23", "end": "2026-12-07"}).json()
+    kinds = {}
+    for it in r["items"]:
+        kinds.setdefault(it["kind"], []).append(it["title"])
+    assert {"랩미팅", "학회 초록 마감", "지도교수 면담"} <= set(kinds["google"])
+    assert kinds["event"] == ["학회 출장", "학회 발표 연습"] and kinds["todo"] == ["초록 제출"]
+    assert kinds["milestone"] == ["1차 실험 완료"] and kinds["note"] == ["XRD 측정"]
+    assert all(not it["editable"] for it in r["items"] if it["kind"] == "google") and r["google"]["connected"]
+    todo = next(it for it in r["items"] if it["kind"] == "todo")
+    assert todo["project"] == "촉매 프로젝트" and todo["all_day"] and todo["start"] == "2026-11-30"
+    day30 = [it["title"] for it in r["items"] if it["start"][:10] == "2026-11-30"]
+    assert day30.index("학회 초록 마감") < day30.index("랩미팅") < day30.index("학회 발표 연습")  # 종일 먼저, 그다음 시각순
+
+    # 여러 날 일정은 시작 전 구간에서도 겹치면 보인다
+    r2 = client.get(f"{API}/calendar/range", params={"start": "2026-12-01", "end": "2026-12-02"}).json()
+    assert [it["title"] for it in r2["items"] if it["kind"] == "event"] == ["학회 출장"]
+    r3 = client.get(f"{API}/calendar/range", params={"start": "2026-12-02", "end": "2026-12-03"}).json()
+    assert [it for it in r3["items"] if it["kind"] == "event"] == []  # 배타적 끝 다음 날에는 안 보임
+
+    # 수정·삭제
+    up = client.put(f"{API}/calendar/events/{ev['event_id']}", json={"title": "발표 리허설", "start": "2026-12-01T09:00",
+                                                                     "project_id": p.id}).json()
+    assert up["title"] == "발표 리허설" and up["end"] is None
+    assert client.put(f"{API}/calendar/events/{ev['event_id']}", json={"title": "x", "start": "2026-12-01T09:00",
+                                                                       "end": "2026-12-01T08:00"}).status_code == 400
+    assert client.put(f"{API}/calendar/events/999", json={"title": "x", "start": "2026-12-01T09:00"}).status_code == 404
+    assert client.delete(f"{API}/calendar/events/{trip['event_id']}").json()["ok"]
+    r4 = client.get(f"{API}/calendar/range", params={"start": "2026-11-23", "end": "2026-12-07"}).json()
+    assert [it["title"] for it in r4["items"] if it["kind"] == "event"] == ["발표 리허설"]
+
+
+def test_range_validation_and_no_google(client):
+    assert client.get(f"{API}/calendar/range", params={"start": "2026-12-01", "end": "2026-12-01"}).status_code == 400
+    assert client.get(f"{API}/calendar/range", params={"start": "2026-01-01", "end": "2026-05-01"}).status_code == 400
+    assert client.post(f"{API}/calendar/events", json={"title": "x", "start": "2026-12-01T09:00", "project_id": 42}).status_code == 400
+    r = client.get(f"{API}/calendar/range", params={"start": "2026-11-01", "end": "2026-12-13"}).json()
+    assert r["items"] == [] and r["google"]["connected"] is False  # Google 미연결이어도 Pensieve 항목은 볼 수 있음
+
+
+def test_today_includes_local_events(client):
+    from app.services.calendar import tz
+
+    now = datetime.now(tz())
+    client.post(f"{API}/calendar/events", json={"title": "오늘 회의", "start": now.replace(hour=23, minute=0).strftime("%Y-%m-%dT%H:%M")})
+    t = client.get(f"{API}/calendar/today").json()
+    assert t["local_count"] == 1 and [e["kind"] for e in t["events"]] == ["event"] and t["events"][0]["title"] == "오늘 회의"
+    up = client.get(f"{API}/calendar/upcoming", params={"days": 7}).json()
+    assert any(e["title"] == "오늘 회의" for e in up["events"])

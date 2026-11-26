@@ -20,7 +20,8 @@ export function EventList({ events }: { events: any[] }) {
           <time>{e.all_day ? t("종일") : `${fmtTime(e.start)}${e.end ? "–" + fmtTime(e.end) : ""}`}</time>
           <span className="grow">{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title}
             {e.location && <span className="muted small"> · {e.location}</span>}
-            {e.calendar && <span className="muted small"> · {e.calendar}</span>}</span>
+            {e.calendar && <span className="muted small"> · {e.calendar}</span>}
+            {e.kind === "event" && !e.calendar && <span className="muted small"> · {t("내 일정")}</span>}</span>
         </li>
       ))}
     </ul>
@@ -74,14 +75,18 @@ export default function TodayPanel() {
             ))}
           </ul>
         )}
-      <div className="panel-title" style={{ marginTop: 20 }}><h2>{t("오늘 일정")}</h2><span className="small muted">{t("캘린더")}</span></div>
+      <div className="panel-title" style={{ marginTop: 20 }}><h2>{t("오늘 일정")}</h2><Link to="/tasks/calendar" className="small">{t("캘린더 보기")}</Link></div>
       {soon.length > 0 && <div className="notice warn" role="alert" style={{ marginBottom: 8 }}>{t("곧 시작")}: {soon.map((e) => `${fmtTime(e.start)} ${e.title}`).join(", ")}</div>}
       {cal.loading ? <Skeleton lines={2} /> : cal.error ? <ErrorNote message={cal.error} onRetry={cal.reload} /> :
-        !cal.data.connected ? (
+        !cal.data.connected ? (cal.data.events.length > 0 ? <>
+          <EventList events={cal.data.events} />
+          <p className="small muted" style={{ marginTop: 6 }}>{t("Google 캘린더는 연결되지 않았습니다.")} <Link to="/settings">{t("설정 → 캘린더 연동")}</Link></p>
+        </> : (
           <Empty title={t("캘린더가 연결되지 않았습니다")}>
             <Link to="/settings">{t("설정 → 캘린더 연동")}</Link>{t("에 Google 캘린더의 iCal 비공개 주소를 붙여 넣으면 오늘 일정이 여기에 표시됩니다.")}
+            {" "}<Link to="/tasks/calendar">{t("캘린더")}</Link>{t("에서 Pensieve에만 저장되는 ‘내 일정’도 추가할 수 있습니다.")}
           </Empty>
-        ) : cal.data.reauth_required ? <div className="notice warn">{t("Google 연결이 만료되었습니다.")} <Link to="/settings">{t("다시 연결")}</Link></div> :
+        )) : cal.data.reauth_required ? <div className="notice warn">{t("Google 연결이 만료되었습니다.")} <Link to="/settings">{t("다시 연결")}</Link></div> :
           cal.data.error ? <ErrorNote message={cal.data.error} onRetry={cal.reload} /> :
             cal.data.events.length === 0 ? <Empty title={t("오늘 일정이 없습니다")} /> : <EventList events={cal.data.events} />}
       {cal.data?.errors?.length > 0 && !cal.data.error && (

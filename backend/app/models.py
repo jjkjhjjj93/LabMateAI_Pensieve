@@ -180,6 +180,19 @@ class ChatMessage(Mixin, Base):
 
 
 # ---- 할 일 / 일정 ----
+class LocalEvent(Mixin, Base):
+    """Pensieve 안에만 저장되는 '내 일정'. Google 캘린더에는 쓰지 않는다.
+    시각은 앱 시간대(설정 timezone)의 벽시계 시각으로 저장한다. 종일 일정의 end 는 마지막 날 다음 날 0시(배타적)."""
+    __tablename__ = "local_events"
+    title: Mapped[str] = mapped_column(String(300))
+    start: Mapped[datetime] = mapped_column(DateTime, index=True)
+    end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    all_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    location: Mapped[str] = mapped_column(String(300), default="")
+    memo: Mapped[str] = mapped_column(Text, default="")
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+
+
 class Todo(Mixin, Base):
     __tablename__ = "todos"
     title: Mapped[str] = mapped_column(String(500))

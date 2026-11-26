@@ -138,7 +138,7 @@ LabMateAI_Pensieve/
 | 노트 | `GET/POST /notes` · `GET/PUT/DELETE /notes/{id}` · `GET /notes/todo-candidates` |
 | 파일 | `POST /files`(업로드, 동명 파일→새 버전) · `GET /files/{id}` · `GET /files/{id}/versions` · `GET /files/{id}/versions/{v}/download` · `GET /files/{id}/diff?a=&b=` |
 | RAG | `GET/POST /chat/sessions` · `GET/DELETE /chat/sessions/{id}` · `POST /chat/sessions/{id}/messages`(SSE 스트리밍) · `POST /index/rebuild`→job |
-| 할 일·일정 | `GET/POST /todos` · `PUT/DELETE /todos/{id}` · `GET /calendar/today` · `GET /calendar/upcoming` · `GET /auth/google/login` · `GET /auth/google/callback` · `DELETE /auth/google` |
+| 할 일·일정 | `GET/POST /todos` · `PUT/DELETE /todos/{id}` · `GET /calendar/today` · `GET /calendar/upcoming` · `GET /calendar/range?start=&end=`(통합 캘린더: Google·내 일정·할 일 마감·마일스톤·노트) · `POST/PUT/DELETE /calendar/events`(내 일정, `local_events` 테이블 — Google에는 쓰지 않음) · `GET /auth/google/login` · `GET /auth/google/callback` · `DELETE /auth/google` |
 | 안전·법령 | `GET /msds/search?q=` · `POST /msds/upload` · `GET /msds/{id}` · `GET /laws/search?q=&kind=` · `GET /laws/{id}` · `POST /laws/{id}/explain` |
 | Figure 추출 | `POST /extractions`→job · `GET /extractions/{id}` · `PUT /extractions/{id}/params/{pid}` · `GET /extractions/{id}/export?format=csv\|xlsx` |
 | 시스템 | `GET /jobs/{id}` · `GET/PUT /settings` · `GET /settings/privacy`(외부 전송 현황) · `GET /health` |

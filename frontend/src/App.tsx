@@ -16,6 +16,7 @@ import Tasks from "./pages/Tasks";
 // 물질·반응 화면은 처음 열 때 불러온다(초기 번들 크기 축소)
 const Materials = lazy(() => import("./pages/Materials"));
 const Reaction = lazy(() => import("./pages/Reaction"));
+const Calendar = lazy(() => import("./pages/Calendar"));
 
 export default function App() {
   const { t } = useTranslation();
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/papers" element={<Papers />} />
           <Route path="/papers/extraction" element={<Extraction />} />
           <Route path="/tasks" element={<Tasks />} />
+          <Route path="/tasks/calendar" element={<Calendar />} />
           <Route path="/notes" element={<Notes />} />
           <Route path="/materials" element={<Materials />} />
           <Route path="/materials/reaction" element={<Reaction />} />

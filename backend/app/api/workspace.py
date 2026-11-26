@@ -11,8 +11,8 @@ from ..config import get_settings
 from ..core import jobs
 from ..core.storage import get_storage
 from ..db import get_db
-from ..models import ChatMessage, ChatSession, File, FileVersion, Milestone, Note, Project, Todo
-from ..services import gcal, indexer, notes as notes_svc, rag, tables
+from ..models import ChatMessage, ChatSession, File, FileVersion, LocalEvent, Milestone, Note, Project, Todo
+from ..services import calendar as cal_svc, gcal, indexer, notes as notes_svc, rag, tables
 
 router = APIRouter()
 MAX_UPLOAD = 100 * 1024 * 1024
@@ -487,14 +487,92 @@ def sync_google_tasks(db=Depends(get_db)):
 
 
 # ---------------- 일정 (Google Calendar) ----------------
+def _today_start() -> datetime:
+    return datetime.now(cal_svc.tz()).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 @router.get("/calendar/today")
 def calendar_today(db=Depends(get_db)):
-    return gcal.events(db, days=1)
+    """오늘의 Google 일정 + 내 일정."""
+    s = _today_start()
+    return cal_svc.with_local(db, gcal.events(db, days=1, now=s), s, s + timedelta(days=1))
 
 
 @router.get("/calendar/upcoming")
 def calendar_upcoming(days: int = 7, db=Depends(get_db)):
-    return gcal.events(db, days=min(max(days, 1), 31))
+    days = min(max(days, 1), 31)
+    s = _today_start()
+    return cal_svc.with_local(db, gcal.events(db, days=days, now=s), s, s + timedelta(days=days))
+
+
+@router.get("/calendar/range")
+def calendar_range(start: date, end: date, db=Depends(get_db)):
+    """통합 캘린더: [start, end) 구간의 Google 일정·내 일정·할 일 마감·마일스톤·노트 작성일."""
+    if end <= start:
+        raise HTTPException(400, "끝 날짜는 시작 날짜보다 뒤여야 합니다.")
+    if (end - start).days > 62:
+        raise HTTPException(400, "한 번에 최대 62일까지 볼 수 있습니다.")
+    return cal_svc.range_items(db, start, end)
+
+
+class LocalEventIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    start: datetime  # 시간대 없이 앱 시간대의 벽시계 시각(예: 2026-11-26T14:00). 종일이면 날짜만 의미가 있다.
+    end: datetime | None = None  # 종일 일정: 마지막 날(포함). 시간 일정: 끝 시각
+    all_day: bool = False
+    location: str = Field("", max_length=300)
+    memo: str = Field("", max_length=5000)
+    project_id: int | None = None
+
+
+def _apply_event(db, ev: LocalEvent, body: LocalEventIn) -> None:
+    z = cal_svc.tz()
+    s = body.start.astimezone(z).replace(tzinfo=None) if body.start.tzinfo else body.start
+    e = body.end.astimezone(z).replace(tzinfo=None) if body.end and body.end.tzinfo else body.end
+    if body.all_day:  # 저장은 배타적 끝(마지막 날 다음 날 0시)
+        s = datetime.combine(s.date(), datetime.min.time())
+        last = e.date() if e else s.date()
+        if last < s.date():
+            raise HTTPException(400, "끝 날짜가 시작 날짜보다 앞설 수 없습니다.")
+        e = datetime.combine(last + timedelta(days=1), datetime.min.time())
+    elif e is not None and e < s:
+        raise HTTPException(400, "끝 시각이 시작 시각보다 앞설 수 없습니다.")
+    if body.project_id is not None and db.get(Project, body.project_id) is None:
+        raise HTTPException(400, "프로젝트를 찾을 수 없습니다.")
+    ev.title, ev.start, ev.end, ev.all_day = body.title.strip(), s, e, body.all_day
+    ev.location, ev.memo, ev.project_id = body.location.strip(), body.memo, body.project_id
+
+
+def _project_names(db) -> dict[int, str]:
+    return {p.id: p.name for p in db.scalars(select(Project)).all()}
+
+
+@router.post("/calendar/events")
+def create_event(body: LocalEventIn, db=Depends(get_db)):
+    ev = LocalEvent(title="", start=datetime.now())
+    _apply_event(db, ev, body)
+    db.add(ev)
+    db.commit()
+    return cal_svc.event_out(ev, _project_names(db))
+
+
+@router.put("/calendar/events/{eid}")
+def update_event(eid: int, body: LocalEventIn, db=Depends(get_db)):
+    ev = db.get(LocalEvent, eid)
+    if ev is None:
+        raise HTTPException(404, "일정을 찾을 수 없습니다.")
+    _apply_event(db, ev, body)
+    db.commit()
+    return cal_svc.event_out(ev, _project_names(db))
+
+
+@router.delete("/calendar/events/{eid}")
+def delete_event(eid: int, db=Depends(get_db)):
+    ev = db.get(LocalEvent, eid)
+    if ev:
+        db.delete(ev)
+        db.commit()
+    return {"ok": True}
 
 
 @router.get("/calendar/ical/check")

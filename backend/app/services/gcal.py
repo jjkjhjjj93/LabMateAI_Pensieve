@@ -155,13 +155,18 @@ def _google_api_events(db, acc, start, end, tz) -> dict:
 
 
 def events(db, days: int = 1, now: datetime | None = None) -> dict:
-    """오늘 0시부터 days 일 동안의 일정(시간순).
+    """오늘 0시부터 days 일 동안의 일정(시간순)."""
+    tz = ZoneInfo(get_settings().timezone)
+    start = (now or datetime.now(tz)).astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    return events_between(db, start, start + timedelta(days=days))
+
+
+def events_between(db, start: datetime, end: datetime) -> dict:
+    """[start, end) 구간의 Google 일정(시간순).
     iCal 주소(간편 연결)와 Google 계정(OAuth) 연결을 모두 읽어 합친다. 같은 일정(제목·시작 시각)은 한 번만 보인다."""
     from . import ical
 
     tz = ZoneInfo(get_settings().timezone)
-    start = (now or datetime.now(tz)).astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
-    end = start + timedelta(days=days)
     urls = ical_urls(db)
     acc = account(db)
     out = {"connected": bool(urls or acc), "configured": True, "methods": {"ical": len(urls), "google": acc.email if acc else None},

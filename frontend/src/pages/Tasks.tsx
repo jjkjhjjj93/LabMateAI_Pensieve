@@ -45,7 +45,9 @@ export default function Tasks() {
 
   return (
     <>
-      <PageHead title={t("할 일 · 일정")} desc={t("할 일은 이 앱에 저장되고, 일정은 연결한 캘린더에서 읽기 전용으로 가져옵니다.")} />
+      <PageHead title={t("할 일 · 일정")} desc={t("할 일은 이 앱에 저장되고, 일정은 연결한 캘린더에서 읽기 전용으로 가져옵니다.")}>
+        <Link className="btn" to="/tasks/calendar">{t("캘린더로 보기")}</Link>
+      </PageHead>
       <div className="two-col">
         <div className="stack" style={{ gap: 24 }}>
           <section className="card stack" aria-label={t("할 일")}>
@@ -115,7 +117,7 @@ export default function Tasks() {
             {"Notification" in window && Notification.permission === "default" && cal.data?.connected && <button className="btn sm" onClick={askNotify}>{t("알림 켜기")}</button>}</div>
           {soon.length > 0 && <div className="notice warn" role="alert">{t("곧 시작")}: {soon.map((e) => e.title).join(", ")}</div>}
           {cal.loading ? <Skeleton lines={5} /> : cal.error ? <ErrorNote message={cal.error} onRetry={cal.reload} /> :
-            !cal.data.connected ? (
+            !cal.data.connected && Object.keys(byDay).length === 0 ? (
               <Empty title={t("캘린더가 연결되지 않았습니다")}>
                 {t("설정 → 캘린더 연동에 Google 캘린더의 iCal 비공개 주소를 붙여 넣으면 됩니다(OAuth·API 키 불필요).")} <Link to="/settings">{t("설정으로 이동")}</Link>
               </Empty>
@@ -126,7 +128,7 @@ export default function Tasks() {
                     <div key={day}><h3 style={{ marginBottom: 4 }}>{day === today ? `${t("오늘")} (${day})` : day}</h3><EventList events={evs} /></div>
                   ))}
           {cal.data?.errors?.length > 0 && !cal.data.error && <p className="small muted">※ {t("일부 캘린더를 읽지 못했습니다")}: {cal.data.errors.map((e: any) => `${e.label} — ${e.message}`).join(" / ")}</p>}
-          <p className="small muted">{t("일정은 읽기 전용으로 가져옵니다. 일정 생성 기능은 이후 단계에서, 사용자 확인 후 등록하는 방식으로 제공할 예정입니다.")}</p>
+          <p className="small muted">{t("Google 일정은 읽기 전용으로 가져옵니다. Pensieve에만 저장되는 ‘내 일정’은")} <Link to="/tasks/calendar">{t("캘린더")}</Link>{t("에서 추가할 수 있습니다.")}</p>
         </section>
       </div>
       <Toast msg={toast.msg} />
