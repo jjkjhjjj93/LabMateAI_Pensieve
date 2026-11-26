@@ -212,8 +212,9 @@ def _start(db, *, title, data: bytes, source_note: str, read_graphs: bool, file_
 
 @router.get("/extractions/capabilities")
 def capabilities(db=Depends(get_db)):
-    llm = llm_mod.get_llm(db)
-    return {"graph_reading_available": bool(llm and llm.supports_vision), "graph_notice": ex_svc.GRAPH_LIMIT_NOTICE}
+    llm = llm_mod.get_vision_llm(db)
+    return {"graph_reading_available": llm is not None, "graph_notice": ex_svc.GRAPH_LIMIT_NOTICE,
+            "model": {"provider": llm.name, "model": llm.model, "is_local": llm.is_local} if llm else None}
 
 
 @router.post("/extractions")

@@ -94,7 +94,7 @@ def run(db, ctx, extraction_id: int) -> dict:
     db.commit()
     storage = get_storage()
     data = storage.get(ex.storage_key)
-    figures, params, seen_fig = [], [], set()
+    figures, params, seen_fig, graph_notes = [], [], set(), []
     with fitz.open(stream=data, filetype="pdf") as doc:
         n_pages = len(doc)
         for i, page in enumerate(doc):
@@ -132,11 +132,14 @@ def run(db, ctx, extraction_id: int) -> dict:
             except Exception:  # noqa: BLE001 — 표 인식 실패는 텍스트 추출 결과에 영향을 주지 않는다
                 pass
             if ex.options.get("read_graphs") and any(c["kind"] == "figure" for c in caps):
-                params += _read_graph(db, page, pno, [c for c in caps if c["kind"] == "figure"])
+                params += _read_graph(db, page, pno, [c for c in caps if c["kind"] == "figure"], graph_notes)
     for f in figures:
         db.add(f)
     for p in params[:500]:
         db.add(ExtractedParam(extraction_id=ex.id, **p))
+    if ex.options.get("read_graphs"):
+        vision = llm_mod.get_vision_llm(db)
+        ex.options = {**ex.options, "graph_model": f"{vision.name}:{vision.model}" if vision else "", "graph_notes": graph_notes[:20]}
     ex.status = "done"
     db.commit()
     return {"figures": len(figures), "params": min(len(params), 500)}
@@ -147,20 +150,29 @@ GRAPH_SYSTEM = """그래프 이미지에서 읽을 수 있는 주요 데이터 �
 축 눈금으로 확실히 읽을 수 있는 값만 넣고, 읽을 수 없으면 [] 를 출력합니다. 값을 지어내지 않습니다."""
 
 
-def _read_graph(db, page, pno: int, caps: list[dict]) -> list[dict]:
+def _read_graph(db, page, pno: int, caps: list[dict], notes: list[str]) -> list[dict]:
+    """그래프 판독. 실패하면 이유를 notes 에 남긴다(모델이 이미지를 지원하지 않는 경우 등)."""
     import pymupdf as fitz
 
-    llm = llm_mod.get_llm(db)
-    if llm is None or not llm.supports_vision:
+    llm = llm_mod.get_vision_llm(db)
+    if llm is None:
+        notes.append("그래프 판독용 LLM이 설정되지 않아 건너뛰었습니다. 설정 → LLM → 그래프 판독용 모델을 확인하세요.")
         return []
     try:
         img = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).tobytes("png")
-        items = llm_mod.parse_json(llm.complete(GRAPH_SYSTEM, "캡션: " + " / ".join(c["caption"][:200] for c in caps),
-                                                max_tokens=1500, image_png=img))
-    except (llm_mod.LLMError, ValueError):
+        raw = llm.complete(GRAPH_SYSTEM, "캡션: " + " / ".join(c["caption"][:200] for c in caps), max_tokens=1500, image_png=img)
+    except llm_mod.LLMError as e:
+        notes.append(f"p.{pno} 그래프 판독 실패 ({llm.model}): {e}")
         return []
+    try:
+        items = llm_mod.parse_json(raw)
+    except ValueError:
+        notes.append(f"p.{pno}: {llm.model}의 응답이 JSON 형식이 아니라 읽지 못했습니다. 이미지 입력을 지원하는 다른 모델을 골라 보세요.")
+        return []
+    if not isinstance(items, list):
+        items = []
     return [{"name": str(it.get("name", ""))[:200], "value": str(it.get("value", ""))[:200], "unit": str(it.get("unit", ""))[:50],
-             "context": "그래프 이미지 판독(추정값)", "source_page": pno,
+             "context": f"그래프 이미지 판독(추정값, {llm.model})", "source_page": pno,
              "source_ref": str(it.get("figure") or f"Figure {caps[0]['figure_no']}")[:200], "method": "graph",
              "needs_review": True} for it in items if isinstance(it, dict) and it.get("value")]
 

@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, fmtDateTime } from "../api";
 import { Empty, ErrorNote, JobProgress, PageHead, Skeleton, Toast } from "../components/ui";
 import { useApi, useJob, useToast } from "../hooks";
+
+const PROVIDER_NAME: Record<string, string> = {
+  anthropic: "Anthropic", openai: "OpenAI", gemini: "Google Gemini", ku_gateway: "고려대학교 API Gateway", ollama: "Ollama (로컬)",
+};
 
 function ParamRow({ p, exId, onChanged }: { p: any; exId: number; onChanged: () => void }) {
   const { t } = useTranslation();
@@ -75,8 +79,13 @@ export default function Extraction() {
             <input ref={file} type="file" accept="application/pdf,.pdf" aria-label={t("PDF 파일")} />
             <label className="row small"><input type="checkbox" checked={graphs} disabled={!caps.data?.graph_reading_available} onChange={(e) => setGraphs(e.target.checked)} />
               {t("그래프 이미지 수치 판독 (선택)")}</label>
-            {!caps.data?.graph_reading_available ? <p className="small muted">{t("그래프 판독은 이미지 입력을 지원하는 LLM(Anthropic)이 설정된 경우에만 쓸 수 있습니다.")}</p> :
-              graphs && <div className="notice warn">{caps.data.graph_notice} {t("페이지 이미지가 외부 LLM으로 전송됩니다.")}</div>}
+            {!caps.data?.graph_reading_available ? (
+              <p className="small muted">{t("그래프 판독용 LLM이 설정되지 않았습니다.")} <Link to="/settings">{t("설정 → LLM → 그래프 판독용 모델")}</Link>{t("에서 고르세요.")}</p>
+            ) : (<>
+              <p className="small muted">{t("판독 모델")}: <strong>{caps.data.model.model}</strong> ({PROVIDER_NAME[caps.data.model.provider] ?? caps.data.model.provider}) · <Link to="/settings">{t("바꾸기")}</Link></p>
+              {graphs && <div className="notice warn">{caps.data.graph_notice} {caps.data.model.is_local ? t("페이지 이미지는 이 컴퓨터의 로컬 모델로만 처리합니다.") : t("페이지 이미지가 외부 LLM으로 전송됩니다.")}
+                {" "}{t("이미지 입력을 지원하지 않는 모델이면 판독 결과가 비거나 실패하며, 그 이유가 결과 화면에 표시됩니다.")}</div>}
+            </>)}
             <button className="btn primary" onClick={upload} disabled={running}>{t("추출 시작")}</button>
             <JobProgress job={job} />
           </section>
@@ -103,7 +112,11 @@ export default function Extraction() {
                     <button className="btn sm ghost" onClick={async () => { await api.del(`/extractions/${d.id}`); setCurrent(null); list.reload(true); }}>{t("삭제")}</button>
                   </div></div>
                 <p className="small muted">{t("원본 출처")}: {d.source_note}</p>
-                {d.options?.read_graphs && <div className="notice warn">{d.graph_notice}</div>}
+                {d.options?.read_graphs && <div className="notice warn">{d.graph_notice}{d.options.graph_model && <> ({t("판독 모델")}: {d.options.graph_model})</>}</div>}
+                {d.options?.graph_notes?.length > 0 && (
+                  <div className="notice danger" role="alert"><strong>{t("그래프 판독 중 문제")}</strong>
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{d.options.graph_notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul></div>
+                )}
               </div>
               <div className="card stack">
                 <h2>{t("주요 Figure · 표 목록")} <span className="muted small">({d.figures.length})</span></h2>

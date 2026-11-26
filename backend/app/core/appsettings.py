@@ -13,7 +13,7 @@ PLAIN_KEYS = {
     "llm_provider", "anthropic_model", "openai_model", "gemini_model", "ollama_base_url", "ollama_model",
     "embedding_provider", "embedding_model", "google_client_id", "contact_email", "literature_sources",
     "sensitive_local_only", "external_llm_confirmed", "language", "google_tasks_sync",
-    "ku_gateway_model", "ku_gateway_base_url",
+    "ku_gateway_model", "ku_gateway_base_url", "vision_provider", "vision_model",
 }
 
 

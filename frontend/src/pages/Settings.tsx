@@ -217,6 +217,25 @@ export default function Settings() {
             <label className="field"><span>{t("Ollama 주소")}</span><input className="input" value={v("ollama_base_url")} onChange={(e) => set("ollama_base_url", e.target.value)} /></label>
             <ModelSelect provider="ollama" label={t("Ollama 모델")} value={v("ollama_model")} onChange={(x) => set("ollama_model", x)} baseUrl={vals.ollama_base_url} />
           </div>
+          <div className="card stack" style={{ background: "var(--color-surface-muted)" }}>
+            <h3>{t("그래프 판독용 모델")} <span className="small muted">— {t("Figure·데이터 추출에서 그래프 이미지의 수치를 읽을 때만 사용")}</span></h3>
+            <div className="two-col" style={{ gap: 12 }}>
+              <label className="field"><span>{t("공급자")}</span>
+                <select className="select" value={v("vision_provider")} onChange={(e) => { set("vision_provider", e.target.value); setVals((cur) => ({ ...cur, vision_provider: e.target.value, vision_model: "" })); }}>
+                  <option value="">{t("기본 LLM과 같음")}</option>
+                  <option value="ku_gateway">{t("고려대학교 API Gateway")}</option><option value="anthropic">Anthropic (Claude)</option>
+                  <option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="ollama">{t("Ollama (로컬)")}</option>
+                </select></label>
+              {v("vision_provider") ? (
+                <ModelSelect key={v("vision_provider")} provider={v("vision_provider")} label={t("그래프 판독 모델")} value={v("vision_model")}
+                  onChange={(x) => set("vision_model", x)} />
+              ) : (
+                <div className="field"><span>{t("그래프 판독 모델")}</span>
+                  <span className="small">{d.llm.vision ? <>{t("현재")}: <strong>{d.llm.vision.model}</strong> ({PROVIDER_LABEL[d.llm.vision.provider] ?? d.llm.vision.provider})</> : t("기본 LLM이 설정되지 않았습니다.")}</span></div>
+              )}
+            </div>
+            <p className="small muted">{t("이미지 입력을 지원하는지, 얼마나 정확한지는 모델마다 다릅니다. 지원하지 않는 모델을 고르면 판독 결과가 비거나 실패하고, 그 이유가 추출 결과 화면에 표시됩니다. 공급자의 API 키는 위에서 입력한 것을 씁니다.")}</p>
+          </div>
           <p className="small muted">{t("API 키는 암호화하여 저장하며 화면과 로그에 다시 표시하지 않습니다. ChatGPT Plus·Claude Pro 같은 채팅 구독에는 API 사용 권한이 포함되지 않으므로, 각 공급자의 API 콘솔에서 키를 발급해야 합니다.")}</p>
           <h3>{t("임베딩 (검색 색인)")}</h3>
           <div className="row" style={{ alignItems: "flex-end" }}>

@@ -13,7 +13,18 @@ PROVIDER_NAMES = {"anthropic": "Anthropic (Claude)", "openai": "OpenAI", "gemini
                   "ku_gateway": "고려대학교 API Gateway"}
 
 
-def _privacy(llm, embedder) -> list[dict]:
+def _dest(llm) -> tuple[str, bool]:
+    if llm is None:
+        return "전송 없음 (LLM 미설정)", False
+    if llm.is_local:
+        return f"이 컴퓨터의 로컬 모델 ({llm.model})", False
+    d = f"{PROVIDER_NAMES.get(llm.name, llm.name)} API ({llm.model})"
+    if llm.name == "ku_gateway":
+        d += " → 모델 제공업체(OpenAI·Anthropic·Google 등)"
+    return d, True
+
+
+def _privacy(llm, embedder, vision=None) -> list[dict]:
     """어떤 데이터가 어디로 전송되는지 — 설정 화면에 그대로 표시한다."""
     if llm is None:
         dest, ext = "전송 없음 (LLM 미설정)", False
@@ -30,7 +41,7 @@ def _privacy(llm, embedder) -> list[dict]:
         ("내 기록 Q&A (RAG)", "질문과 검색된 노트·파일 발췌 (민감 표시 자료 제외)", dest, ext),
         ("수치 질의", "표의 열 이름·예시 행 3개·범주 값 (민감 표시 자료 제외)", dest, ext),
         ("법령 해설", "공개 법령 조문", dest, ext),
-        ("그래프 수치 판독(옵션)", "PDF 페이지 이미지", dest, ext),
+        ("그래프 수치 판독(옵션)", "PDF 페이지 이미지", *_dest(vision)),
         ("임베딩(검색 색인)", "노트·파일 청크 텍스트",
          "이 컴퓨터에서 계산" if embedder.is_local else f"외부 임베딩 API ({embedder.name}) — 민감 자료는 로컬 계산", not embedder.is_local),
         ("민감 표시 프로젝트·파일", "노트·파일 내용", "외부로 전송하지 않음 (로컬 임베딩·로컬 LLM만 사용)", False),
@@ -43,17 +54,19 @@ def _privacy(llm, embedder) -> list[dict]:
 def get_settings_api(db=Depends(get_db)):
     g = lambda k: appsettings.get(db, k)  # noqa: E731
     llm = llm_mod.get_llm(db)
+    vision = llm_mod.get_vision_llm(db)
     embedder = emb_mod.get_embedder(db)
     acc = gcal.account(db)
     return {
         "values": {k: g(k) for k in sorted(appsettings.PLAIN_KEYS) if k != "external_llm_confirmed"},
         "secrets": {k: {"set": bool(g(k)), "masked": crypto.mask(g(k))} for k in sorted(appsettings.SECRET_KEYS)},
         "llm": {"active": {"provider": llm.name, "model": llm.model, "is_local": llm.is_local} if llm else None,
+                "vision": {"provider": vision.name, "model": vision.model, "is_local": vision.is_local} if vision else None,
                 "ollama_available": llm_mod.ollama_available(g("ollama_base_url"))},
         "embedding": {"name": embedder.name, "is_local": embedder.is_local},
         "google": {"configured": bool(g("google_client_id") and g("google_client_secret")), "connected": acc is not None,
                    "email": acc.email if acc else "", "scopes": gcal.scopes(db)},
-        "privacy": _privacy(llm, embedder),
+        "privacy": _privacy(llm, embedder, vision),
     }
 
 
@@ -70,6 +83,7 @@ def put_settings(body: SettingsIn, db=Depends(get_db)):
     # 연구 데이터가 외부 LLM/임베딩으로 나가게 되는 변경은 사용자 확인을 받은 뒤에만 적용한다
     enables_external = (any(k in EXTERNAL_LLM_KEYS and v for k, v in body.values.items())
                         or body.values.get("llm_provider") in ("anthropic", "openai", "gemini", "ku_gateway")
+                        or body.values.get("vision_provider") in ("anthropic", "openai", "gemini", "ku_gateway")
                         or body.values.get("embedding_provider") in ("openai", "ku_gateway"))
     if enables_external and not body.confirm_external:
         raise HTTPException(409, detail={

@@ -23,10 +23,21 @@ class LLMError(RuntimeError):
     pass
 
 
+def _b64(png: bytes) -> str:
+    return base64.b64encode(png).decode()
+
+
+def openai_user_content(prompt: str, image_png: bytes | None):
+    """OpenAI 호환 Chat Completions 의 사용자 메시지(이미지가 있으면 image_url 데이터 URL)."""
+    if not image_png:
+        return prompt
+    return [{"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{_b64(image_png)}"}}]
+
+
 class BaseLLM:
     name = "base"
     is_local = False
-    supports_vision = False
 
     def __init__(self, model: str):
         self.model = model
@@ -37,7 +48,6 @@ class BaseLLM:
 
 class AnthropicLLM(BaseLLM):
     name = "anthropic"
-    supports_vision = True
 
     def __init__(self, api_key: str, model: str):
         super().__init__(model)
@@ -51,7 +61,7 @@ class AnthropicLLM(BaseLLM):
         if image_png:
             content = [
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png",
-                                             "data": base64.b64encode(image_png).decode()}},
+                                             "data": _b64(image_png)}},
                 {"type": "text", "text": prompt},
             ]
         a = self._anthropic
@@ -90,7 +100,7 @@ class OpenAILLM(BaseLLM):
             f"{self.base_url}/chat/completions",
             headers={"Authorization": f"Bearer {self.api_key}"},
             json={"model": self.model, "max_completion_tokens": max_tokens,
-                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": openai_user_content(prompt, image_png)}]},
             timeout=120,
         )
         if r.status_code >= 400:
@@ -151,7 +161,8 @@ class KUGatewayLLM(BaseLLM):
 
     def complete(self, system, prompt, max_tokens=4000, image_png=None):
         payload = {"model": self.model, "max_tokens": max(max_tokens, KU_MIN_OUTPUT),
-                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+                   "messages": [{"role": "system", "content": system},
+                                {"role": "user", "content": openai_user_content(prompt, image_png)}]}
         r = self._post(payload)
         if r.status_code == 402 and payload["max_tokens"] > max_tokens:
             # 게이트웨이는 max_tokens 전체를 출력한다고 보고 크레딧을 예약한다 → 원래 상한으로 한 번 더 시도
@@ -185,7 +196,8 @@ class GeminiLLM(BaseLLM):
             f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
             headers={"x-goog-api-key": self.api_key},
             json={"systemInstruction": {"parts": [{"text": system}]},
-                  "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                  "contents": [{"role": "user", "parts": ([{"inlineData": {"mimeType": "image/png", "data": _b64(image_png)}}]
+                                                          if image_png else []) + [{"text": prompt}]}],
                   "generationConfig": {"maxOutputTokens": max_tokens}},
             timeout=120,
         )
@@ -215,7 +227,8 @@ class OllamaLLM(BaseLLM):
             r = httpx.post(
                 f"{self.base_url}/api/chat",
                 json={"model": self.model, "stream": False, "options": {"num_predict": max_tokens},
-                      "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
+                      "messages": [{"role": "system", "content": system},
+                                   {"role": "user", "content": prompt, **({"images": [_b64(image_png)]} if image_png else {})}]},
                 timeout=300,
             )
         except httpx.HTTPError as e:
@@ -248,6 +261,41 @@ def set_override(llm):
     _override = llm
 
 
+def _build(db, provider: str, model: str = "") -> BaseLLM | None:
+    """공급자 이름 → LLM. 키가 없거나(로컬은 실행 중이 아니면) None. model 을 주면 그 모델을 쓴다."""
+    g = lambda k: appsettings.get(db, k)  # noqa: E731
+    if provider == "ollama":
+        return OllamaLLM(g("ollama_base_url"), model or g("ollama_model")) if ollama_available(g("ollama_base_url")) else None
+    if provider == "anthropic":
+        return AnthropicLLM(g("anthropic_api_key"), model or g("anthropic_model")) if g("anthropic_api_key") else None
+    if provider == "openai":
+        return OpenAILLM(g("openai_api_key"), model or g("openai_model")) if g("openai_api_key") else None
+    if provider == "gemini":
+        return GeminiLLM(g("gemini_api_key"), model or g("gemini_model")) if g("gemini_api_key") else None
+    if provider == "ku_gateway":
+        return (KUGatewayLLM(g("ku_gateway_api_key"), model or g("ku_gateway_model"), g("ku_gateway_base_url"))
+                if g("ku_gateway_api_key") else None)
+    return None
+
+
+VISION_PROVIDERS = ("anthropic", "openai", "gemini", "ku_gateway", "ollama")
+
+
+def get_vision_llm(db) -> BaseLLM | None:
+    """그래프 판독용 LLM. 설정하지 않았으면 기본 LLM 을 쓴다.
+    이미지를 지원하는지는 공급자·모델마다 다르며, 사용자가 모델을 골라 판단한다(지원하지 않으면 판독 결과가 비거나 오류)."""
+    if _override is not None:
+        return _override
+    provider = appsettings.get(db, "vision_provider")
+    model = appsettings.get(db, "vision_model")
+    if provider in VISION_PROVIDERS:
+        return _build(db, provider, model)
+    base = get_llm(db)
+    if base is not None and model:
+        return _build(db, base.name, model) or base
+    return base
+
+
 def get_llm(db, local_only: bool = False) -> BaseLLM | None:
     """현재 설정에 맞는 LLM. local_only=True 면 로컬 모델만 허용한다(민감 자료용)."""
     if _override is not None:
@@ -260,13 +308,7 @@ def get_llm(db, local_only: bool = False) -> BaseLLM | None:
         return None
     if local_only or provider == "ollama":
         return ollama()
-    builders = {
-        "anthropic": lambda: AnthropicLLM(g("anthropic_api_key"), g("anthropic_model")) if g("anthropic_api_key") else None,
-        "openai": lambda: OpenAILLM(g("openai_api_key"), g("openai_model")) if g("openai_api_key") else None,
-        "gemini": lambda: GeminiLLM(g("gemini_api_key"), g("gemini_model")) if g("gemini_api_key") else None,
-        "ku_gateway": lambda: (KUGatewayLLM(g("ku_gateway_api_key"), g("ku_gateway_model"), g("ku_gateway_base_url"))
-                               if g("ku_gateway_api_key") else None),
-    }
+    builders = {p: (lambda p=p: _build(db, p)) for p in ("anthropic", "openai", "gemini", "ku_gateway")}
     if provider in builders:
         return builders[provider]()
     for b in builders.values():  # auto: 입력된 키가 있는 공급자 우선, 없으면 로컬
