@@ -130,32 +130,68 @@ def parse_events(items: list[dict], tz: ZoneInfo) -> list[dict]:
     return sorted(out, key=lambda x: (not x["all_day"], x["start"]))
 
 
-def events(db, days: int = 1) -> dict:
-    """오늘 0시부터 days 일 동안의 일정(시간순)."""
-    acc = account(db)
-    if acc is None:
-        try:
-            _creds(db)
-            return {"connected": False, "configured": True, "events": []}
-        except NotConfigured:
-            return {"connected": False, "configured": False, "events": []}
-    tz = ZoneInfo(get_settings().timezone)
-    start = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+def ical_urls(db) -> list[str]:
+    from . import ical
+
+    return ical.parse_urls(appsettings.get(db, "calendar_ical_urls"))
+
+
+def _google_api_events(db, acc, start, end, tz) -> dict:
     try:
         token = _access_token(db, acc)
         r = httpx.get("https://www.googleapis.com/calendar/v3/calendars/primary/events",
                       headers={"Authorization": f"Bearer {token}"},
-                      params={"timeMin": start.isoformat(), "timeMax": (start + timedelta(days=days)).isoformat(),
+                      params={"timeMin": start.isoformat(), "timeMax": end.isoformat(),
                               "singleEvents": "true", "orderBy": "startTime", "maxResults": 50}, timeout=30)
     except ReauthRequired:
-        return {"connected": True, "configured": True, "email": acc.email, "reauth_required": True, "events": []}
+        return {"reauth_required": True, "events": []}
     except httpx.HTTPError:
-        return {"connected": True, "configured": True, "email": acc.email, "error": "Google Calendar에 연결할 수 없습니다.", "events": []}
+        return {"error": "Google Calendar에 연결할 수 없습니다.", "events": []}
     if r.status_code == 401:
-        return {"connected": True, "configured": True, "email": acc.email, "reauth_required": True, "events": []}
+        return {"reauth_required": True, "events": []}
     if r.status_code >= 400:
-        return {"connected": True, "configured": True, "email": acc.email, "error": f"Google Calendar 오류 (HTTP {r.status_code})", "events": []}
-    return {"connected": True, "configured": True, "email": acc.email, "events": parse_events(r.json().get("items", []), tz)}
+        return {"error": f"Google Calendar 오류 (HTTP {r.status_code})", "events": []}
+    return {"events": parse_events(r.json().get("items", []), tz)}
+
+
+def events(db, days: int = 1, now: datetime | None = None) -> dict:
+    """오늘 0시부터 days 일 동안의 일정(시간순).
+    iCal 주소(간편 연결)와 Google 계정(OAuth) 연결을 모두 읽어 합친다. 같은 일정(제목·시작 시각)은 한 번만 보인다."""
+    from . import ical
+
+    tz = ZoneInfo(get_settings().timezone)
+    start = (now or datetime.now(tz)).astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=days)
+    urls = ical_urls(db)
+    acc = account(db)
+    out = {"connected": bool(urls or acc), "configured": True, "methods": {"ical": len(urls), "google": acc.email if acc else None},
+           "email": acc.email if acc else "", "events": [], "errors": []}
+    ok_sources = 0
+    if urls:
+        r = ical.events(urls, start, end, tz)
+        out["events"] += r["events"]
+        out["errors"] += r["errors"]
+        ok_sources += len(r["calendars"])
+    if acc:
+        r = _google_api_events(db, acc, start, end, tz)
+        out["events"] += r["events"]
+        if r.get("reauth_required"):
+            out["reauth_required"] = True
+        elif r.get("error"):
+            out["errors"].append({"label": "Google 계정", "message": r["error"]})
+        else:
+            ok_sources += 1
+    seen, merged = set(), []
+    for e in out["events"]:
+        key = (e["title"], e["start"])
+        if key not in seen:
+            seen.add(key)
+            merged.append(e)
+    out["events"] = sorted(merged, key=lambda x: (not x["all_day"], x["start"]))
+    # 모든 연결이 실패했을 때만 오류로 보인다(일부만 실패하면 화면에 작은 안내만 띄운다)
+    if out["errors"] and ok_sources == 0 and not out.get("reauth_required"):
+        out["error"] = " / ".join(f"{e['label']}: {e['message']}" for e in out["errors"])
+    return out
 
 
 def fetch_tasks(db) -> list[dict]:

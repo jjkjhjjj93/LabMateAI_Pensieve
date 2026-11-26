@@ -51,6 +51,7 @@ cd LabMateAI_Pensieve
 | 웹 서버·DB | FastAPI, Uvicorn, SQLAlchemy, Pydantic |
 | 물질·반응 열역학 (API 키 불필요) | **thermo, chemicals, CoolProp** (+ SciPy, NumPy, pandas) |
 | PDF·엑셀·이미지 | PyMuPDF, openpyxl |
+| 캘린더 iCal 주소 | icalendar, recurring-ical-events |
 | 보안·작업 큐·LLM | cryptography, APScheduler, anthropic, httpx |
 
 ### 업데이트하기
@@ -144,13 +145,31 @@ pip install sentence-transformers
 ```
 `EMBEDDING_PROVIDER=sentence-transformers` (기본 모델 `intfloat/multilingual-e5-small`) 로 바꾼 뒤 설정 화면에서 "색인 다시 만들기"를 누릅니다.
 
-### Google Calendar (개인 Gmail 계정)
+### 캘린더 연동 (Google 캘린더 등)
+
+**간편 연결 (권장) — OAuth 클라이언트·API 키 불필요**
+
+1. 컴퓨터 브라우저에서 Google 캘린더를 열고 오른쪽 위 톱니바퀴 → **설정**.
+2. 왼쪽 **내 캘린더의 설정**에서 가져올 캘린더(보통 내 이름)를 누릅니다.
+3. **캘린더 통합** 항목의 **iCal 형식의 비공개 주소**를 복사합니다(‘공개 주소’가 아님).
+4. PENSIEVE **설정 → 캘린더 연동**에 붙여 넣고 "저장하고 연결 확인"을 누릅니다. 여러 캘린더는 한 줄에 하나씩 넣습니다.
+
+- 읽기 전용입니다. 반복 일정, 반복 중 변경·제외된 회차, 종일 일정, 취소된 일정을 처리하며 시각은 설정한 시간대(`TIMEZONE`, 기본 Asia/Seoul)로 표시합니다.
+- 비공개 주소를 아는 사람은 누구나 일정을 볼 수 있으므로 앱은 주소를 암호화해 저장하고 화면·로그에 다시 표시하지 않습니다. 유출되었다면 Google 캘린더의 같은 화면에서 **재설정**한 뒤 새 주소를 넣으세요.
+- 회사·학교(Google Workspace) 계정은 관리자가 비공개 주소 기능을 꺼 두었을 수 있습니다. 이때는 아래 고급 연결을 쓰거나 관리자에게 문의하세요.
+- Outlook(설정 → 캘린더 → 공유 캘린더 → 캘린더 게시의 ICS 링크) 등 iCal(ICS) 구독 주소를 주는 다른 캘린더도 같은 방법으로 넣을 수 있습니다.
+- 같은 주소는 5분 동안 다시 내려받지 않습니다(캐시).
+
+> Google Workspace MCP 서버도 검토했지만, 대표적인 구현(google_workspace_mcp)도 사용자가 만든 OAuth 클라이언트가 필요해 이 부담을 줄여 주지 못했습니다. Google 공식 MCP 서버 목록(2025-12 발표)에는 Calendar가 없습니다.
+
+**고급 — Google 계정 직접 연결 (OAuth, Google Tasks 가져오기가 필요할 때)**
+
 1. <https://console.cloud.google.com> 에서 프로젝트를 만들고 **Google Calendar API** 를 사용 설정합니다(Google Tasks를 쓰려면 Tasks API도).
 2. "OAuth 동의 화면"을 만들고(사용자 유형: 외부), 테스트 사용자에 본인 Gmail 주소를 추가합니다.
 3. "사용자 인증 정보" → "OAuth 클라이언트 ID" → 유형 **웹 애플리케이션**, 승인된 리디렉션 URI에 `http://localhost:8000/api/v1/auth/google/callback` 을 추가합니다.
-4. 클라이언트 ID와 보안 비밀을 `.env` 또는 설정 화면에 입력하고, 설정 > "Google 계정 연결"을 누릅니다.
+4. 클라이언트 ID와 보안 비밀을 설정 → 캘린더 연동 → 고급에 입력하고, "Google 계정 연결"을 누릅니다.
 
-요청 권한은 `calendar.readonly`(읽기 전용)와 이메일 주소 확인뿐입니다. "테스트" 상태의 OAuth 앱은 refresh token이 7일 뒤 만료되어 다시 연결해야 합니다. 일정 **생성**은 아직 구현하지 않았습니다(2차 단계, 사용자 확인 후 등록 방식 예정).
+요청 권한은 `calendar.readonly`(읽기 전용)와 이메일 주소 확인뿐입니다. "테스트" 상태의 OAuth 앱은 refresh token이 7일 뒤 만료되어 다시 연결해야 합니다. 두 방식을 함께 쓰면 일정을 합쳐서 보여주고 같은 일정은 한 번만 표시합니다. 일정 **생성**은 아직 구현하지 않았습니다(2차 단계, 사용자 확인 후 등록 방식 예정).
 
 ### MSDS · 법령
 - **KOSHA MSDS**: 공공데이터포털(<https://www.data.go.kr>)에서 "한국산업안전보건공단 물질안전보건자료(MSDS)" 활용 신청 → 일반 인증키(Decoding) → `KOSHA_API_KEY`
@@ -234,7 +253,7 @@ cd backend
 
 - 문헌 소스 5종(OpenAlex, arXiv, PubMed, Crossref, Semantic Scholar)의 실시간 수집
 - KOSHA MSDS Open API, 국가법령정보센터 Open API (엔드포인트·필드명이 실제와 다르면 `backend/app/services/safety.py` 의 파서를 고쳐야 합니다)
-- Google OAuth 로그인과 Calendar/Tasks 조회
+- Google OAuth 로그인과 Calendar/Tasks 조회, 실제 Google 캘린더의 iCal 비공개 주소 내려받기 (iCal 처리는 Google 형식의 예시 파일로 테스트: `tests/fixtures/google_calendar.ics`)
 - 외부 LLM(Anthropic·OpenAI·Gemini)과 Ollama 호출 — 테스트는 가짜 LLM으로 수행
 - PostgreSQL, S3 스토리지, Docker 이미지 빌드
 

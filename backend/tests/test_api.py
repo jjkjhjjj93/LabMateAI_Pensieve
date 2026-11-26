@@ -135,7 +135,8 @@ def test_settings_secrets_masked_and_external_confirmation(client):
 
 
 def test_calendar_and_safety_unconfigured(client):
-    assert client.get(f"{API}/calendar/today").json() == {"connected": False, "configured": False, "events": []}
+    cal = client.get(f"{API}/calendar/today").json()
+    assert cal["connected"] is False and cal["events"] == [] and cal["methods"] == {"ical": 0, "google": None}
     assert client.get(f"{API}/auth/google/login").status_code == 400
     assert client.get(f"{API}/msds/search", params={"q": "아세톤"}).status_code == 400
     assert client.get(f"{API}/laws/search", params={"q": "화학물질관리법"}).status_code == 400

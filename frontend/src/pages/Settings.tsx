@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { Empty, ErrorNote, JobProgress, Modal, PageHead, Skeleton, Toast } from "../components/ui";
+import { ErrorNote, JobProgress, Modal, PageHead, Skeleton, Toast } from "../components/ui";
 import { useApi, useJob, useToast } from "../hooks";
 import i18n, { setLanguage } from "../i18n";
 
@@ -73,6 +73,62 @@ function ProfileEditor() {
         </Modal>
       )}
       <Toast msg={toast.msg} />
+    </div>
+  );
+}
+
+type IcalCheck = { index: number; label: string; ok: boolean; name?: string; upcoming?: number; message?: string };
+
+/** 간편 연결: iCal 비공개 주소. OAuth 클라이언트·API 키가 필요 없다. */
+function CalendarIcal({ saved, onSaved, toast }: { saved: { set: boolean }; onSaved: () => void; toast: (m: string) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<IcalCheck[] | null>(null);
+  const check = async () => {
+    setBusy(true);
+    try { setResult(await api.get<IcalCheck[]>("/calendar/ical/check")); } catch (e: any) { toast(e.message); } finally { setBusy(false); }
+  };
+  const save = async (value: string) => {
+    setBusy(true);
+    try {
+      await api.put("/settings", { values: { calendar_ical_urls: value } });
+      setText(""); onSaved();
+      if (value.trim()) { setResult(await api.get<IcalCheck[]>("/calendar/ical/check")); toast(t("캘린더 주소를 저장했습니다.")); }
+      else { setResult(null); toast(t("캘린더 주소를 삭제했습니다.")); }
+    } catch (e: any) { toast(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="stack">
+      <div className="row"><h3>{t("간편 연결 — iCal 비공개 주소 (권장)")}</h3>
+        {saved.set ? <span className="tag ok">{t("주소 저장됨")}</span> : <span className="tag neutral">{t("연결 안 됨")}</span>}</div>
+      <p className="small muted">{t("OAuth 클라이언트나 API 키 없이, 캘린더의 iCal 주소만 붙여 넣으면 오늘·다가오는 일정을 읽어 옵니다(읽기 전용).")}</p>
+      <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
+        <li>{t("컴퓨터 브라우저에서 Google 캘린더를 열고 오른쪽 위 톱니바퀴 → 설정으로 들어갑니다.")}</li>
+        <li>{t("왼쪽 ‘내 캘린더의 설정’에서 가져올 캘린더(보통 내 이름)를 누릅니다.")}</li>
+        <li>{t("‘캘린더 통합’ 항목의 ‘iCal 형식의 비공개 주소’를 복사합니다. (‘공개 주소’가 아닙니다)")}</li>
+        <li>{t("아래 칸에 붙여 넣고 저장합니다. 여러 캘린더는 한 줄에 하나씩 넣으세요.")}</li>
+      </ol>
+      <label className="sr-only" htmlFor="ical-urls">{t("iCal 주소")}</label>
+      <textarea id="ical-urls" className="textarea" style={{ minHeight: 70, fontFamily: "var(--font-mono)", fontSize: 12.5 }} value={text}
+        onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false}
+        placeholder={saved.set ? t("저장된 주소를 바꾸려면 새 주소를 모두 붙여 넣으세요 (기존 주소는 보안을 위해 표시하지 않습니다)") : "https://calendar.google.com/calendar/ical/…/private-…/basic.ics"} />
+      <div className="row">
+        <button className="btn primary" disabled={busy || !text.trim()} onClick={() => save(text)}>{t("저장하고 연결 확인")}</button>
+        {saved.set && <button className="btn" disabled={busy} onClick={check}>{t("연결 확인")}</button>}
+        {saved.set && <button className="btn ghost" disabled={busy} onClick={() => save("")}>{t("연결 해제")}</button>}
+      </div>
+      {result && (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }} role="status">
+          {result.map((r) => (
+            <li key={r.index} className="todo-item">
+              {r.ok ? <span className="tag ok">{t("연결됨")}</span> : <span className="tag warn">{t("실패")}</span>}
+              <span className="grow">{r.label}{r.ok ? <> · <strong>{r.name || t("(이름 없는 캘린더)")}</strong> · {t("앞으로 30일 일정 {{n}}건", { n: r.upcoming })}</> : <> — {r.message}</>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="small muted">{t("비공개 주소를 아는 사람은 누구나 일정을 볼 수 있으므로 앱에서는 암호화해 저장하고 화면에 다시 표시하지 않습니다. 주소가 유출되었다면 Google 캘린더의 같은 화면에서 ‘재설정’을 누르고 새 주소를 넣으세요. 회사·학교 계정은 관리자가 이 기능을 꺼 두었을 수 있습니다. Outlook 등 iCal(ICS) 구독 주소를 주는 다른 캘린더도 넣을 수 있습니다.")}</p>
     </div>
   );
 }
@@ -163,22 +219,29 @@ export default function Settings() {
         </section>
 
         <section className="card stack" aria-labelledby="sec-google">
-          <h2 id="sec-google">{t("Google 계정 (캘린더)")}</h2>
-          {d.google.connected ? (
-            <div className="row"><span className="tag ok">{t("연결됨")}</span><span>{d.google.email || t("(이메일 정보 없음)")}</span>
-              <button className="btn" onClick={connect}>{t("다시 연결")}</button>
-              <button className="btn" onClick={async () => { await api.del("/auth/google"); s.reload(true); toast.show(t("Google 연결을 해제하고 저장된 토큰을 삭제했습니다.")); }}>{t("연결 해제")}</button></div>
-          ) : d.google.configured ? (
-            <div className="row"><button className="btn primary" onClick={connect}>{t("Google 계정 연결")}</button>
-              <span className="small muted">{t("요청 권한: 캘린더 읽기 전용(calendar.readonly), 이메일 주소 확인")}</span></div>
-          ) : <Empty title={t("먼저 OAuth 클라이언트를 등록하세요")}>{t("Google Cloud Console에서 발급한 클라이언트 ID와 보안 비밀을 아래에 입력하고 저장하면 ‘Google 계정 연결’ 버튼이 나타납니다. 발급 방법은 README를 참고하세요.")}</Empty>}
-          <div className="two-col" style={{ gap: 12 }}>
-            <label className="field"><span>{t("OAuth 클라이언트 ID")}</span><input className="input" value={v("google_client_id")} onChange={(e) => set("google_client_id", e.target.value)} /></label>
-            {sec("google_client_secret", t("OAuth 클라이언트 보안 비밀"))}
-          </div>
-          <label className="row"><input type="checkbox" checked={v("google_tasks_sync") === "true"} onChange={(e) => set("google_tasks_sync", String(e.target.checked))} />
-            <span>{t("Google Tasks 가져오기 (선택)")} <span className="small muted">— {t("켜고 저장한 뒤 계정을 다시 연결하면 tasks.readonly 권한을 추가로 요청합니다.")}</span></span></label>
-          <p className="small muted">{t("OAuth 토큰은 암호화하여 저장합니다. 테스트 상태의 OAuth 앱은 7일마다 다시 연결해야 할 수 있습니다.")}</p>
+          <h2 id="sec-google">{t("캘린더 연동")}</h2>
+          <CalendarIcal saved={d.secrets.calendar_ical_urls} onSaved={() => s.reload(true)} toast={toast.show} />
+          <details className="acc" open={d.google.connected || undefined}>
+            <summary>{t("고급: Google 계정 직접 연결 (OAuth 클라이언트 필요)")}</summary>
+            <div className="stack" style={{ marginTop: 10 }}>
+              <p className="small muted">{t("일정 보기는 위의 간편 연결로 충분합니다. Google Tasks(할 일)까지 가져오려면 Google Cloud Console에서 OAuth 클라이언트를 직접 발급해 아래에 입력하세요. 발급 방법은 README를 참고하세요.")}</p>
+              {d.google.connected ? (
+                <div className="row"><span className="tag ok">{t("연결됨")}</span><span>{d.google.email || t("(이메일 정보 없음)")}</span>
+                  <button className="btn" onClick={connect}>{t("다시 연결")}</button>
+                  <button className="btn" onClick={async () => { await api.del("/auth/google"); s.reload(true); toast.show(t("Google 연결을 해제하고 저장된 토큰을 삭제했습니다.")); }}>{t("연결 해제")}</button></div>
+              ) : d.google.configured ? (
+                <div className="row"><button className="btn primary" onClick={connect}>{t("Google 계정 연결")}</button>
+                  <span className="small muted">{t("요청 권한: 캘린더 읽기 전용(calendar.readonly), 이메일 주소 확인")}</span></div>
+              ) : null}
+              <div className="two-col" style={{ gap: 12 }}>
+                <label className="field"><span>{t("OAuth 클라이언트 ID")}</span><input className="input" value={v("google_client_id")} onChange={(e) => set("google_client_id", e.target.value)} /></label>
+                {sec("google_client_secret", t("OAuth 클라이언트 보안 비밀"))}
+              </div>
+              <label className="row"><input type="checkbox" checked={v("google_tasks_sync") === "true"} onChange={(e) => set("google_tasks_sync", String(e.target.checked))} />
+                <span>{t("Google Tasks 가져오기 (선택)")} <span className="small muted">— {t("켜고 저장한 뒤 계정을 다시 연결하면 tasks.readonly 권한을 추가로 요청합니다.")}</span></span></label>
+              <p className="small muted">{t("클라이언트 ID·보안 비밀은 위쪽 ‘변경 사항 저장’으로 저장합니다. OAuth 토큰은 암호화하여 저장하며, 테스트 상태의 OAuth 앱은 7일마다 다시 연결해야 할 수 있습니다.")}</p>
+            </div>
+          </details>
         </section>
 
         <section className="card stack" aria-labelledby="sec-keys">

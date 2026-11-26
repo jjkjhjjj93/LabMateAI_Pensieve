@@ -16,6 +16,9 @@ pytest>=8
 thermo>=0.6.1
 chemicals>=1.5.2
 CoolProp>=8.1
+# 캘린더 iCal 주소 연결(OAuth 불필요)
+icalendar>=6.0
+recurring-ical-events>=3.0
 # 선택 설치:
 #   sentence-transformers  (로컬 임베딩 모델, EMBEDDING_PROVIDER=sentence-transformers)
 #   psycopg[binary]        (PostgreSQL)

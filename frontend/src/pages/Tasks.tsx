@@ -45,7 +45,7 @@ export default function Tasks() {
 
   return (
     <>
-      <PageHead title={t("할 일 · 일정")} desc={t("할 일은 이 앱에 저장되고, 일정은 Google Calendar에서 읽기 전용으로 가져옵니다.")} />
+      <PageHead title={t("할 일 · 일정")} desc={t("할 일은 이 앱에 저장되고, 일정은 연결한 캘린더에서 읽기 전용으로 가져옵니다.")} />
       <div className="two-col">
         <div className="stack" style={{ gap: 24 }}>
           <section className="card stack" aria-label={t("할 일")}>
@@ -111,13 +111,13 @@ export default function Tasks() {
           </section>
         </div>
         <section className="card stack" aria-label={t("일정")}>
-          <div className="panel-title" style={{ marginBottom: 0 }}><h2>{t("일정")} <span className="small muted">Google Calendar · {t("앞으로 7일")}</span></h2>
+          <div className="panel-title" style={{ marginBottom: 0 }}><h2>{t("일정")} <span className="small muted">{t("앞으로 7일")}</span></h2>
             {"Notification" in window && Notification.permission === "default" && cal.data?.connected && <button className="btn sm" onClick={askNotify}>{t("알림 켜기")}</button>}</div>
           {soon.length > 0 && <div className="notice warn" role="alert">{t("곧 시작")}: {soon.map((e) => e.title).join(", ")}</div>}
           {cal.loading ? <Skeleton lines={5} /> : cal.error ? <ErrorNote message={cal.error} onRetry={cal.reload} /> :
             !cal.data.connected ? (
-              <Empty title={t("Google Calendar가 연결되지 않았습니다")}>
-                {cal.data.configured ? t("설정에서 Google 계정을 연결하세요.") : t("먼저 설정에서 Google OAuth 클라이언트 ID와 보안 비밀을 입력하세요.")} <Link to="/settings">{t("설정으로 이동")}</Link>
+              <Empty title={t("캘린더가 연결되지 않았습니다")}>
+                {t("설정 → 캘린더 연동에 Google 캘린더의 iCal 비공개 주소를 붙여 넣으면 됩니다(OAuth·API 키 불필요).")} <Link to="/settings">{t("설정으로 이동")}</Link>
               </Empty>
             ) : cal.data.reauth_required ? <div className="notice warn">{t("Google 연결이 만료되었습니다.")} <Link to="/settings">{t("다시 연결")}</Link></div> :
               cal.data.error ? <ErrorNote message={cal.data.error} onRetry={cal.reload} /> :
@@ -125,7 +125,8 @@ export default function Tasks() {
                   Object.entries(byDay).map(([day, evs]) => (
                     <div key={day}><h3 style={{ marginBottom: 4 }}>{day === today ? `${t("오늘")} (${day})` : day}</h3><EventList events={evs} /></div>
                   ))}
-          <p className="small muted">{t("일정은 읽기 전용(calendar.readonly)으로 가져옵니다. 일정 생성 기능은 이후 단계에서, 사용자 확인 후 등록하는 방식으로 제공할 예정입니다.")}</p>
+          {cal.data?.errors?.length > 0 && !cal.data.error && <p className="small muted">※ {t("일부 캘린더를 읽지 못했습니다")}: {cal.data.errors.map((e: any) => `${e.label} — ${e.message}`).join(" / ")}</p>}
+          <p className="small muted">{t("일정은 읽기 전용으로 가져옵니다. 일정 생성 기능은 이후 단계에서, 사용자 확인 후 등록하는 방식으로 제공할 예정입니다.")}</p>
         </section>
       </div>
       <Toast msg={toast.msg} />

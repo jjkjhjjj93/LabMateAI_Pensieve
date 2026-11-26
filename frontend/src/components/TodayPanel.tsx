@@ -6,7 +6,10 @@ import { useApi } from "../hooks";
 import { Empty, ErrorNote, Skeleton } from "./ui";
 
 const PRIO: Record<string, string> = { high: "높음", normal: "보통", low: "낮음" };
-export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+// 서버가 앱 시간대(기본 Asia/Seoul)로 바꿔 보낸 시각을 그대로 표시한다.
+// 브라우저 시간대로 다시 바꾸면 PC 시간대 설정에 따라 시각이 어긋난다.
+export const fmtTime = (iso: string) => (/T(\d{2}:\d{2})/.exec(iso)?.[1] ?? iso);
+const msOf = (iso: string) => new Date(iso).getTime();
 
 export function EventList({ events }: { events: any[] }) {
   const { t } = useTranslation();
@@ -16,7 +19,8 @@ export function EventList({ events }: { events: any[] }) {
         <li className="event" key={e.id + e.start}>
           <time>{e.all_day ? t("종일") : `${fmtTime(e.start)}${e.end ? "–" + fmtTime(e.end) : ""}`}</time>
           <span className="grow">{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title}
-            {e.location && <span className="muted small"> · {e.location}</span>}</span>
+            {e.location && <span className="muted small"> · {e.location}</span>}
+            {e.calendar && <span className="muted small"> · {e.calendar}</span>}</span>
         </li>
       ))}
     </ul>
@@ -29,7 +33,7 @@ export function useUpcomingAlert(events: any[] | undefined) {
   useEffect(() => {
     const check = () => {
       const now = Date.now();
-      const list = (events || []).filter((e) => !e.all_day && new Date(e.start).getTime() - now > 0 && new Date(e.start).getTime() - now <= 15 * 60000);
+      const list = (events || []).filter((e) => !e.all_day && msOf(e.start) - now > 0 && msOf(e.start) - now <= 15 * 60000);
       setSoon(list);
       if ("Notification" in window && Notification.permission === "granted") {
         list.forEach((e) => {
@@ -70,16 +74,19 @@ export default function TodayPanel() {
             ))}
           </ul>
         )}
-      <div className="panel-title" style={{ marginTop: 20 }}><h2>{t("오늘 일정")}</h2><span className="small muted">Google Calendar</span></div>
+      <div className="panel-title" style={{ marginTop: 20 }}><h2>{t("오늘 일정")}</h2><span className="small muted">{t("캘린더")}</span></div>
       {soon.length > 0 && <div className="notice warn" role="alert" style={{ marginBottom: 8 }}>{t("곧 시작")}: {soon.map((e) => `${fmtTime(e.start)} ${e.title}`).join(", ")}</div>}
       {cal.loading ? <Skeleton lines={2} /> : cal.error ? <ErrorNote message={cal.error} onRetry={cal.reload} /> :
         !cal.data.connected ? (
-          <Empty title={t("Google Calendar가 연결되지 않았습니다")}>
-            <Link to="/settings">{t("설정에서 Google 계정을 연결")}</Link>{t("하면 오늘 일정이 여기에 표시됩니다.")}
+          <Empty title={t("캘린더가 연결되지 않았습니다")}>
+            <Link to="/settings">{t("설정 → 캘린더 연동")}</Link>{t("에 Google 캘린더의 iCal 비공개 주소를 붙여 넣으면 오늘 일정이 여기에 표시됩니다.")}
           </Empty>
         ) : cal.data.reauth_required ? <div className="notice warn">{t("Google 연결이 만료되었습니다.")} <Link to="/settings">{t("다시 연결")}</Link></div> :
           cal.data.error ? <ErrorNote message={cal.data.error} onRetry={cal.reload} /> :
             cal.data.events.length === 0 ? <Empty title={t("오늘 일정이 없습니다")} /> : <EventList events={cal.data.events} />}
+      {cal.data?.errors?.length > 0 && !cal.data.error && (
+        <p className="small muted" style={{ marginTop: 6 }}>※ {t("일부 캘린더를 읽지 못했습니다")}: {cal.data.errors.map((e: any) => e.label).join(", ")} — <Link to="/settings">{t("설정에서 확인")}</Link></p>
+      )}
     </section>
   );
 }

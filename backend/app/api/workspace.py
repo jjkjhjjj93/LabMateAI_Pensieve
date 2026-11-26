@@ -497,6 +497,15 @@ def calendar_upcoming(days: int = 7, db=Depends(get_db)):
     return gcal.events(db, days=min(max(days, 1), 31))
 
 
+@router.get("/calendar/ical/check")
+def calendar_ical_check(db=Depends(get_db)):
+    from zoneinfo import ZoneInfo
+
+    from ..services import ical
+
+    return ical.check(gcal.ical_urls(db), ZoneInfo(get_settings().timezone))
+
+
 @router.get("/auth/google/login")
 def google_login(db=Depends(get_db)):
     try:

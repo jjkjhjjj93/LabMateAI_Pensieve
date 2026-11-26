@@ -31,6 +31,7 @@ def _privacy(llm, embedder) -> list[dict]:
         ("임베딩(검색 색인)", "노트·파일 청크 텍스트",
          "이 컴퓨터에서 계산" if embedder.is_local else f"외부 임베딩 API ({embedder.name}) — 민감 자료는 로컬 계산", not embedder.is_local),
         ("민감 표시 프로젝트·파일", "노트·파일 내용", "외부로 전송하지 않음 (로컬 임베딩·로컬 LLM만 사용)", False),
+        ("일정 (iCal 주소)", "보내는 데이터 없음 — 캘린더 서버에서 일정을 읽어 오기만 함", "연구 데이터 전송 없음", False),
     ]
     return [{"feature": f, "data": d, "destination": to, "external": e} for f, d, to, e in rows]
 

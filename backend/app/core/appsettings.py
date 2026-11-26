@@ -7,6 +7,7 @@ from . import crypto
 SECRET_KEYS = {
     "anthropic_api_key", "openai_api_key", "gemini_api_key", "kosha_api_key", "law_oc",
     "semantic_scholar_api_key", "ncbi_api_key", "google_client_secret",
+    "calendar_ical_urls",  # iCal 비공개 주소(아는 사람 누구나 일정을 볼 수 있으므로 암호화)
 }
 PLAIN_KEYS = {
     "llm_provider", "anthropic_model", "openai_model", "gemini_model", "ollama_base_url", "ollama_model",
