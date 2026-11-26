@@ -75,6 +75,22 @@ class OpenAIEmbedder:
         return _normalize(np.asarray([d["embedding"] for d in r.json()["data"]], dtype=np.float32))
 
 
+class KUGatewayEmbedder:
+    """고려대학교 API Gateway 임베딩 (OpenAI Embeddings 형식)."""
+    is_local = False
+
+    def __init__(self, api_key: str, model: str, base_url: str):
+        self.name, self.api_key, self.model = f"ku:{model}", api_key, model
+        self.base_url = (base_url or "https://api.baze.co/v1/gateway").rstrip("/")
+
+    def embed(self, texts):
+        r = httpx.post(f"{self.base_url}/embeddings/", headers={"Authorization": f"Bearer {self.api_key}", "User-Agent": "PENSIEVE/1.0"},
+                       json={"model": self.model, "input": texts}, timeout=120)
+        r.raise_for_status()
+        data = sorted(r.json()["data"], key=lambda d: d["index"])
+        return _normalize(np.asarray([d["embedding"] for d in data], dtype=np.float32))
+
+
 def _normalize(m):
     n = np.linalg.norm(m, axis=1, keepdims=True)
     n[n == 0] = 1
@@ -94,6 +110,9 @@ def get_embedder(db, local_only: bool = False):
                 _cache[key] = STEmbedder(model or "intfloat/multilingual-e5-small")
             elif provider == "ollama":
                 _cache[key] = OllamaEmbedder(appsettings.get(db, "ollama_base_url"), model or "nomic-embed-text")
+            elif provider == "ku_gateway" and appsettings.get(db, "ku_gateway_api_key"):
+                _cache[key] = KUGatewayEmbedder(appsettings.get(db, "ku_gateway_api_key"), model or "text-embedding-3-small",
+                                                appsettings.get(db, "ku_gateway_base_url"))
             elif provider == "openai" and appsettings.get(db, "openai_api_key"):
                 _cache[key] = OpenAIEmbedder(appsettings.get(db, "openai_api_key"), model or "text-embedding-3-small")
             else:

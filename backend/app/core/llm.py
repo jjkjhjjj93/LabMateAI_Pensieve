@@ -98,6 +98,81 @@ class OpenAILLM(BaseLLM):
         return (r.json()["choices"][0]["message"]["content"] or "").strip()
 
 
+KU_GATEWAY_URL = "https://api.baze.co/v1/gateway"
+KU_MIN_OUTPUT = 16000  # 추론 모델은 추론 토큰이 max_tokens 에 포함되어, 낮으면 빈 응답이 온다(게이트웨이 문서 권장 16000+)
+
+
+def ku_error(r: httpx.Response) -> str:
+    """고려대학교 API Gateway 오류 응답 → 한국어 안내(키 값은 담지 않는다)."""
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    detail = body.get("detail") if isinstance(body, dict) else None
+    detail = detail if isinstance(detail, dict) else {}
+    code = detail.get("code")
+    reason = (detail.get("data") or {}).get("reason") if isinstance(detail.get("data"), dict) else None
+    sc = r.status_code
+    if sc == 401:
+        return {"revoked": "API 키가 해지되었습니다. 고려대 API Gateway 화면에서 새 키를 만드세요.",
+                "disabled": "API 키가 비활성화되어 있습니다. API Gateway 화면에서 다시 켜거나 다른 키를 쓰세요.",
+                "admin_disabled": "조직 관리자가 이 API 키를 비활성화했습니다. 기관 관리자에게 문의하세요.",
+                "held": "보안 검토로 보류된 키입니다. 다른 키를 쓰세요."}.get(
+            reason, "고려대 API 키가 올바르지 않습니다(HTTP 401). 키를 다시 확인하세요. 키는 발급 화면에 표시된 Base URL에서만 동작합니다.")
+    if sc == 402:
+        if code == 6010:
+            return "남은 크레딧이 이번 요청의 예상 차감액보다 적습니다(HTTP 402). 크레딧을 충전하세요."
+        return "고려대 API 크레딧이 소진되었습니다(HTTP 402). 크레딧을 충전하세요."
+    if sc == 403:
+        return "이 모델은 조직에서 쓸 수 없거나 API로 제공되지 않는 모델입니다(HTTP 403). 모델 목록에서 다른 모델을 고르세요."
+    if sc == 404:
+        return "모델을 찾을 수 없습니다(HTTP 404). 설정에서 모델 목록을 새로 불러와 다시 고르세요."
+    if sc == 429:
+        return "고려대 API 호출 한도(회원당 60초에 120건)를 넘었습니다. 잠시 후 다시 시도하세요."
+    if sc == 503:
+        return "고려대 API Gateway가 점검 중입니다. 잠시 후 다시 시도하세요."
+    return f"고려대 API Gateway 오류 (HTTP {sc})"
+
+
+class KUGatewayLLM(BaseLLM):
+    """고려대학교 API Gateway (OpenAI 호환 Chat Completions). 하나의 키로 OpenAI·Anthropic·Gemini·xAI 등 모델을 쓴다."""
+    name = "ku_gateway"
+
+    def __init__(self, api_key: str, model: str, base_url: str = KU_GATEWAY_URL):
+        super().__init__(model)
+        self.api_key, self.base_url = api_key, (base_url or KU_GATEWAY_URL).rstrip("/")
+
+    def _post(self, payload: dict) -> httpx.Response:
+        try:
+            return httpx.post(f"{self.base_url}/chat/completions/", json=payload, timeout=300,
+                              headers={"Authorization": f"Bearer {self.api_key}", "User-Agent": "PENSIEVE/1.0"})
+        except httpx.HTTPError as e:
+            raise LLMError("고려대 API Gateway에 연결할 수 없습니다. 인터넷 연결을 확인하세요.") from e
+
+    def complete(self, system, prompt, max_tokens=4000, image_png=None):
+        payload = {"model": self.model, "max_tokens": max(max_tokens, KU_MIN_OUTPUT),
+                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+        r = self._post(payload)
+        if r.status_code == 402 and payload["max_tokens"] > max_tokens:
+            # 게이트웨이는 max_tokens 전체를 출력한다고 보고 크레딧을 예약한다 → 원래 상한으로 한 번 더 시도
+            payload = {**payload, "max_tokens": max_tokens}
+            r = self._post(payload)
+        if r.status_code == 429:
+            wait = r.headers.get("retry-after")
+            if wait and wait.isdigit() and int(wait) <= 10:
+                time.sleep(int(wait))
+                r = self._post(payload)
+        if r.status_code >= 400:
+            raise LLMError(ku_error(r))
+        try:
+            text = (r.json()["choices"][0]["message"]["content"] or "").strip()
+        except (KeyError, IndexError, ValueError) as e:
+            raise LLMError("고려대 API Gateway 응답을 해석할 수 없습니다.") from e
+        if not text:
+            raise LLMError("모델이 빈 응답을 돌려주었습니다. 다른 모델을 골라 보세요.")
+        return text
+
+
 class GeminiLLM(BaseLLM):
     name = "gemini"
 
@@ -189,6 +264,8 @@ def get_llm(db, local_only: bool = False) -> BaseLLM | None:
         "anthropic": lambda: AnthropicLLM(g("anthropic_api_key"), g("anthropic_model")) if g("anthropic_api_key") else None,
         "openai": lambda: OpenAILLM(g("openai_api_key"), g("openai_model")) if g("openai_api_key") else None,
         "gemini": lambda: GeminiLLM(g("gemini_api_key"), g("gemini_model")) if g("gemini_api_key") else None,
+        "ku_gateway": lambda: (KUGatewayLLM(g("ku_gateway_api_key"), g("ku_gateway_model"), g("ku_gateway_base_url"))
+                               if g("ku_gateway_api_key") else None),
     }
     if provider in builders:
         return builders[provider]()

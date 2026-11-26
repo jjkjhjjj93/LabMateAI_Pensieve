@@ -21,13 +21,17 @@ class Settings(BaseSettings):
     contact_email: str = ""  # 문헌 API polite pool 용 (선택)
 
     # LLM: auto = 입력된 API 키가 있으면 그 공급자, 없으면 로컬(Ollama)
-    llm_provider: str = "auto"  # auto|anthropic|openai|gemini|ollama|none
+    llm_provider: str = "auto"  # auto|anthropic|openai|gemini|ku_gateway|ollama|none
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     openai_api_key: str = ""
-    openai_model: str = "gpt-4o-mini"
+    openai_model: str = "gpt-5.4-mini"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-3.5-flash"
+    # 고려대학교 API Gateway (OpenAI 호환). 키 발급: 고려대 AI 플랫폼 → 왼쪽 아래 API Gateway → API 키 생성
+    ku_gateway_api_key: str = ""
+    ku_gateway_model: str = "gpt-5.4-mini"
+    ku_gateway_base_url: str = "https://api.baze.co/v1/gateway"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
 

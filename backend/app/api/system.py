@@ -8,8 +8,9 @@ from ..models import Job
 from ..services import gcal
 
 router = APIRouter()
-EXTERNAL_LLM_KEYS = {"anthropic_api_key", "openai_api_key", "gemini_api_key"}
-PROVIDER_NAMES = {"anthropic": "Anthropic (Claude)", "openai": "OpenAI", "gemini": "Google Gemini", "ollama": "Ollama (로컬)"}
+EXTERNAL_LLM_KEYS = {"anthropic_api_key", "openai_api_key", "gemini_api_key", "ku_gateway_api_key"}
+PROVIDER_NAMES = {"anthropic": "Anthropic (Claude)", "openai": "OpenAI", "gemini": "Google Gemini", "ollama": "Ollama (로컬)",
+                  "ku_gateway": "고려대학교 API Gateway"}
 
 
 def _privacy(llm, embedder) -> list[dict]:
@@ -20,6 +21,8 @@ def _privacy(llm, embedder) -> list[dict]:
         dest, ext = f"이 컴퓨터의 로컬 모델 ({llm.model})", False
     else:
         dest, ext = f"{PROVIDER_NAMES.get(llm.name, llm.name)} API ({llm.model})", True
+        if llm.name == "ku_gateway":
+            dest += " → 모델 제공업체(OpenAI·Anthropic·Google 등)"
     rows = [
         ("문헌 요약", "공개 논문의 제목·초록", dest, ext),
         ("키워드 추천", "입력한 연구 설명 문장", dest, ext),
@@ -66,8 +69,8 @@ def put_settings(body: SettingsIn, db=Depends(get_db)):
         raise HTTPException(422, f"알 수 없는 설정: {', '.join(unknown)}")
     # 연구 데이터가 외부 LLM/임베딩으로 나가게 되는 변경은 사용자 확인을 받은 뒤에만 적용한다
     enables_external = (any(k in EXTERNAL_LLM_KEYS and v for k, v in body.values.items())
-                        or body.values.get("llm_provider") in ("anthropic", "openai", "gemini")
-                        or body.values.get("embedding_provider") == "openai")
+                        or body.values.get("llm_provider") in ("anthropic", "openai", "gemini", "ku_gateway")
+                        or body.values.get("embedding_provider") in ("openai", "ku_gateway"))
     if enables_external and not body.confirm_external:
         raise HTTPException(409, detail={
             "needs_confirmation": True,
@@ -79,6 +82,23 @@ def put_settings(body: SettingsIn, db=Depends(get_db)):
         appsettings.set(db, "external_llm_confirmed", "true")
     emb_mod._cache.clear()
     return get_settings_api(db)
+
+
+class ModelsIn(BaseModel):
+    provider: str
+    api_key: str = ""     # 아직 저장하지 않은 키로 목록을 볼 때(서버에 저장하지 않음)
+    base_url: str = ""
+    refresh: bool = False
+
+
+@router.post("/llm/models")
+def llm_models(body: ModelsIn, db=Depends(get_db)):
+    from ..core import llm_models as lm
+
+    try:
+        return lm.list_models(db, body.provider, body.api_key.strip(), body.base_url.strip(), body.refresh)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 @router.get("/jobs/{job_id}")

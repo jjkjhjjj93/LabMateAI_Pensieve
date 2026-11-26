@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { ErrorNote, JobProgress, Modal, PageHead, Skeleton, Toast } from "../components/ui";
+import ModelSelect from "../components/ModelSelect";
 import { useApi, useJob, useToast } from "../hooks";
 import i18n, { setLanguage } from "../i18n";
 
@@ -76,6 +77,10 @@ function ProfileEditor() {
     </div>
   );
 }
+
+const PROVIDER_LABEL: Record<string, string> = {
+  anthropic: "Anthropic (Claude)", openai: "OpenAI", gemini: "Google Gemini", ku_gateway: "고려대학교 API Gateway", ollama: "Ollama",
+};
 
 type IcalCheck = { index: number; label: string; ok: boolean; name?: string; upcoming?: number; message?: string };
 
@@ -171,26 +176,46 @@ export default function Settings() {
           <h2 id="sec-llm">{t("LLM (요약 · 키워드 추천 · Q&A)")}</h2>
           <div className={"notice" + (active ? (active.is_local ? "" : " warn") : "")}>
             {active ? (active.is_local ? t("현재 로컬 모델 {{m}} 을(를) 사용합니다. 데이터가 외부로 전송되지 않습니다.", { m: active.model }) :
-              t("현재 외부 공급자 {{p}} ({{m}}) 을(를) 사용합니다. 아래 ‘데이터 프라이버시’ 표를 확인하세요.", { p: active.provider, m: active.model })) :
+              t("현재 외부 공급자 {{p}} ({{m}}) 을(를) 사용합니다. 아래 ‘데이터 프라이버시’ 표를 확인하세요.", { p: PROVIDER_LABEL[active.provider] ?? active.provider, m: active.model })) :
               t("LLM이 설정되지 않았습니다. API 키를 입력하거나 Ollama를 실행하면 요약·추천·답변 생성이 켜집니다. 없어도 검색·수치 계산·발췌 답변은 동작합니다.")}
           </div>
           <div className="row" style={{ alignItems: "flex-end" }}>
             <label className="field"><span>{t("공급자")}</span>
               <select className="select" value={v("llm_provider") || "auto"} onChange={(e) => set("llm_provider", e.target.value)}>
                 <option value="auto">{t("자동 (입력한 API 키 → 없으면 로컬)")}</option><option value="anthropic">Anthropic (Claude)</option>
-                <option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="ollama">{t("Ollama (로컬 전용)")}</option><option value="none">{t("사용 안 함")}</option>
+                <option value="openai">OpenAI</option><option value="gemini">Google Gemini</option>
+                <option value="ku_gateway">{t("고려대학교 API Gateway")}</option>
+                <option value="ollama">{t("Ollama (로컬 전용)")}</option><option value="none">{t("사용 안 함")}</option>
               </select></label>
             <span className="small muted">Ollama: {d.llm.ollama_available ? t("실행 중") : t("연결 안 됨")}</span>
           </div>
+          <div className="card stack" style={{ background: "var(--color-surface-muted)" }}>
+            <h3>{t("고려대학교 API Gateway")} <span className="small muted">— {t("하나의 키로 GPT·Claude·Gemini·Grok 등 사용, 사용량만큼 고려대 크레딧 차감")}</span></h3>
+            <div className="two-col" style={{ gap: 12 }}>
+              {sec("ku_gateway_api_key", t("고려대 API 키"), t("API Gateway 화면에서 발급한 키"))}
+              <ModelSelect provider="ku_gateway" label={t("고려대 게이트웨이 모델")} value={v("ku_gateway_model")} onChange={(x) => set("ku_gateway_model", x)}
+                apiKey={vals.ku_gateway_api_key} baseUrl={vals.ku_gateway_base_url} />
+            </div>
+            <details className="small"><summary className="muted" style={{ cursor: "pointer" }}>{t("키 발급 방법 · Base URL")}</summary>
+              <ol style={{ margin: "6px 0", paddingLeft: 20 }}>
+                <li>{t("고려대학교 AI 플랫폼(베이즈)에 로그인합니다.")}</li>
+                <li>{t("왼쪽 아래 ‘API Gateway’ → ‘API 키 생성’을 누릅니다.")}</li>
+                <li>{t("생성된 키를 복사해 위 칸에 붙여 넣습니다. 키는 한 번만 표시되므로 안전한 곳에도 보관하세요.")}</li>
+              </ol>
+              <label className="field" style={{ maxWidth: 420 }}><span>Base URL</span>
+                <input className="input" value={v("ku_gateway_base_url")} onChange={(e) => set("ku_gateway_base_url", e.target.value)} />
+                <span>{t("키는 발급 화면에 표시된 Base URL에서만 동작합니다. 다르면 그 주소로 바꾸세요.")}</span></label>
+            </details>
+          </div>
           <div className="two-col" style={{ gap: 12 }}>
             {sec("anthropic_api_key", "Anthropic API 키", "sk-ant-…")}
-            <label className="field"><span>{t("Anthropic 모델")}</span><input className="input" value={v("anthropic_model")} onChange={(e) => set("anthropic_model", e.target.value)} /></label>
+            <ModelSelect provider="anthropic" label={t("Anthropic 모델")} value={v("anthropic_model")} onChange={(x) => set("anthropic_model", x)} apiKey={vals.anthropic_api_key} />
             {sec("openai_api_key", "OpenAI API 키", "sk-…")}
-            <label className="field"><span>{t("OpenAI 모델")}</span><input className="input" value={v("openai_model")} onChange={(e) => set("openai_model", e.target.value)} /></label>
+            <ModelSelect provider="openai" label={t("OpenAI 모델")} value={v("openai_model")} onChange={(x) => set("openai_model", x)} apiKey={vals.openai_api_key} />
             {sec("gemini_api_key", "Gemini API 키")}
-            <label className="field"><span>{t("Gemini 모델")}</span><input className="input" value={v("gemini_model")} onChange={(e) => set("gemini_model", e.target.value)} /></label>
+            <ModelSelect provider="gemini" label={t("Gemini 모델")} value={v("gemini_model")} onChange={(x) => set("gemini_model", x)} apiKey={vals.gemini_api_key} />
             <label className="field"><span>{t("Ollama 주소")}</span><input className="input" value={v("ollama_base_url")} onChange={(e) => set("ollama_base_url", e.target.value)} /></label>
-            <label className="field"><span>{t("Ollama 모델")}</span><input className="input" value={v("ollama_model")} onChange={(e) => set("ollama_model", e.target.value)} /></label>
+            <ModelSelect provider="ollama" label={t("Ollama 모델")} value={v("ollama_model")} onChange={(x) => set("ollama_model", x)} baseUrl={vals.ollama_base_url} />
           </div>
           <p className="small muted">{t("API 키는 암호화하여 저장하며 화면과 로그에 다시 표시하지 않습니다. ChatGPT Plus·Claude Pro 같은 채팅 구독에는 API 사용 권한이 포함되지 않으므로, 각 공급자의 API 콘솔에서 키를 발급해야 합니다.")}</p>
           <h3>{t("임베딩 (검색 색인)")}</h3>
@@ -199,8 +224,10 @@ export default function Settings() {
               <select className="select" value={v("embedding_provider") || "hash"} onChange={(e) => set("embedding_provider", e.target.value)}>
                 <option value="hash">{t("내장 해시 임베딩 (로컬, 설치 불필요)")}</option><option value="sentence-transformers">{t("sentence-transformers (로컬 모델, 별도 설치)")}</option>
                 <option value="ollama">{t("Ollama 임베딩 (로컬)")}</option><option value="openai">{t("OpenAI 임베딩 (외부)")}</option>
+                <option value="ku_gateway">{t("고려대 API Gateway 임베딩 (외부)")}</option>
               </select></label>
-            <label className="field"><span>{t("임베딩 모델 (비우면 기본값)")}</span><input className="input" value={v("embedding_model")} onChange={(e) => set("embedding_model", e.target.value)} /></label>
+            <label className="field"><span>{t("임베딩 모델 (비우면 기본값)")}</span><input className="input" list="embedding-models" value={v("embedding_model")} onChange={(e) => set("embedding_model", e.target.value)} />
+              <datalist id="embedding-models">{["text-embedding-3-small", "text-embedding-3-large", "gemini-embedding-2", "intfloat/multilingual-e5-small", "nomic-embed-text"].map((m) => <option key={m} value={m} />)}</datalist></label>
             <span className="small muted">{t("현재")}: {d.embedding.name} ({d.embedding.is_local ? t("로컬") : t("외부")})</span>
             <button className="btn" onClick={async () => track((await api.post("/index/rebuild")).job_id)}>{t("색인 다시 만들기")}</button>
           </div>
