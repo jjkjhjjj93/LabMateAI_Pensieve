@@ -248,3 +248,29 @@ details.acc summary { cursor: pointer; font-weight: 600; }
   .lit-search-select { border-left: 0; flex: 1; }
   .home-recent { display: none; }
 }
+
+/* ---------- 홈 주간 일정 ---------- */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-bottom: 6px; }
+.week-strip-day { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; border-radius: var(--radius-s); }
+.week-strip-day .wd { font-size: 11.5px; color: var(--color-text-muted); }
+.week-strip-day .dn { font-size: 13px; font-weight: 600; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.week-strip-day.sun .wd, .week-strip-day.sun .dn { color: var(--color-primary); }
+.week-strip-day.sat .wd, .week-strip-day.sat .dn { color: var(--color-info); }
+.week-strip-day.today .dn { background: var(--color-primary); color: var(--color-on-primary); }
+.week-strip-day .cal-dots { display: flex; justify-content: center; min-height: 6px; }
+.week-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+.week-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--color-border); }
+.week-row.today { background: var(--color-primary-soft); border-radius: var(--radius-s); }
+.week-row.past .week-row-items { opacity: 0.6; }
+.week-row-date { display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 11.5px; color: var(--color-text-muted); }
+.week-row-date strong { font-size: 15px; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.week-row-date.sun, .week-row-date.sun strong { color: var(--color-primary); }
+.week-row-date.sat, .week-row-date.sat strong { color: var(--color-info); }
+.week-row.today .week-row-date strong { color: var(--color-primary); }
+.week-row-items { display: flex; flex-direction: column; gap: 3px; min-width: 0; justify-content: center; }
+.week-item { display: flex; gap: 6px; align-items: baseline; font-size: 13px; padding: 1px 6px; border-left: 3px solid var(--k); background: color-mix(in srgb, var(--k) 10%, var(--color-surface)); border-radius: 3px; min-width: 0; }
+.week-item.done .week-item-title { text-decoration: line-through; color: var(--color-text-muted); }
+.week-item-time { flex: none; font-size: 11.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; min-width: 34px; }
+.week-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-item-title a { color: inherit; }
+.week-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
