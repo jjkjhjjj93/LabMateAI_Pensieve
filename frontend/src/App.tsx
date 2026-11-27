@@ -17,6 +17,7 @@ import Tasks from "./pages/Tasks";
 const Materials = lazy(() => import("./pages/Materials"));
 const Reaction = lazy(() => import("./pages/Reaction"));
 const Calendar = lazy(() => import("./pages/Calendar"));
+const PaperSearch = lazy(() => import("./pages/PaperSearch"));
 
 export default function App() {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/interests" element={<Interests />} />
           <Route path="/papers" element={<Papers />} />
+          <Route path="/papers/search" element={<PaperSearch />} />
           <Route path="/papers/extraction" element={<Extraction />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/tasks/calendar" element={<Calendar />} />

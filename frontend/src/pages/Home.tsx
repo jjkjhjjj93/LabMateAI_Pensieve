@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api, qs } from "../api";
+import LitSearchBox from "../components/LitSearchBox";
 import PaperCard, { Paper } from "../components/PaperCard";
 import RagChat from "../components/RagChat";
 import TodayPanel from "../components/TodayPanel";
@@ -12,12 +13,25 @@ export default function Home() {
   const { t } = useTranslation();
   const [range, setRange] = useState("30d");
   const papers = useApi<any>(`/papers${qs({ range, limit: 8 })}`);
+  const recent = useApi<any[]>("/papers/searches?limit=3");
   const { job, running, track } = useJob(() => papers.reload(true));
   const refresh = async () => track((await api.post("/papers/refresh", { days: range === "7d" ? 7 : 30 })).job_id);
 
   return (
     <>
       <PageHead title={t("홈")} desc={t("관심 영역의 최신 문헌, 오늘 할 일과 일정, 내 기록 Q&A를 한눈에 봅니다.")} />
+      <section className="card home-search" aria-labelledby="home-search-title">
+        <div className="panel-title">
+          <h2 id="home-search-title">{t("문헌 검색")}</h2>
+          <span className="row small" style={{ gap: 10 }}>
+            {recent.data && recent.data.length > 0 && <span className="muted home-recent">{t("최근")}: {recent.data.slice(0, 3).map((h, i) => (
+              <span key={h.id}>{i > 0 && ", "}<Link to={`/papers/search?id=${h.id}`}>{h.query.length > 18 ? h.query.slice(0, 18) + "…" : h.query}</Link></span>))}</span>}
+            <Link to="/papers/search">{t("직접 검색 열기")}</Link>
+          </span>
+        </div>
+        <LitSearchBox compact />
+        <p className="small muted" style={{ margin: "8px 0 0" }}>{t("문헌 소스(OpenAlex 등)와 설정한 AI 모델, 내 선호 프로필을 함께 써서 관련 문헌을 찾아 추천합니다.")}</p>
+      </section>
       <div className="home-grid">
         <section aria-label={t("최신 문헌")} className="stack">
           <div className="panel-title" style={{ marginBottom: 0 }}>

@@ -79,7 +79,8 @@ class Adapter:
         r.raise_for_status()
         return r
 
-    def search(self, query: str, from_date: date, to_date: date, limit: int = 25) -> list[PaperData]:
+    def search(self, query: str, from_date: date, to_date: date, limit: int = 25, sort: str = "date") -> list[PaperData]:
+        """sort: "date"(최신순, 관심 영역 수집) | "relevance"(관련도순, 직접 검색)"""
         raise NotImplementedError
 
 
@@ -87,9 +88,11 @@ class OpenAlexAdapter(Adapter):
     name = "openalex"
     min_interval = 0.15  # 10 req/s 제한
 
-    def search(self, query, from_date, to_date, limit=25):
-        params = {"search": query, "per-page": min(limit, 50), "sort": "publication_date:desc",
+    def search(self, query, from_date, to_date, limit=25, sort="date"):
+        params = {"search": query, "per-page": min(limit, 50),
                   "filter": f"from_publication_date:{from_date},to_publication_date:{to_date}"}
+        if sort == "date":
+            params["sort"] = "publication_date:desc"  # 생략하면 OpenAlex 관련도순
         if self.contact_email:
             params["mailto"] = self.contact_email
         return self.parse(self._get("https://api.openalex.org/works", params).json())
@@ -121,10 +124,15 @@ class ArxivAdapter(Adapter):
     min_interval = 3.0  # arXiv API 권고: 3초 간격
     NS = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
 
-    def search(self, query, from_date, to_date, limit=25):
+    def search(self, query, from_date, to_date, limit=25, sort="date"):
         rng = f"submittedDate:[{from_date:%Y%m%d}0000 TO {to_date:%Y%m%d}2359]"
-        params = {"search_query": f'all:"{query}" AND {rng}', "sortBy": "submittedDate", "sortOrder": "descending",
-                  "max_results": min(limit, 50)}
+        if sort == "relevance":  # 문장형 검색어: 낱말을 모두 포함(구절 일치는 너무 엄격)
+            words = [w for w in re.findall(r"[\w\-]+", query) if len(w) > 1][:8] or [query]
+            q = " AND ".join(f"all:{w}" for w in words)
+        else:
+            q = f'all:"{query}"'
+        params = {"search_query": f"({q}) AND {rng}", "sortBy": "relevance" if sort == "relevance" else "submittedDate",
+                  "sortOrder": "descending", "max_results": min(limit, 50)}
         return self.parse(self._get("https://export.arxiv.org/api/query", params).text)
 
     @classmethod
@@ -155,10 +163,10 @@ class PubMedAdapter(Adapter):
             p["api_key"] = self.api_key
         return p
 
-    def search(self, query, from_date, to_date, limit=25):
+    def search(self, query, from_date, to_date, limit=25, sort="date"):
         r = self._get(f"{self.BASE}/esearch.fcgi", {
             **self._common(), "db": "pubmed", "term": query, "retmode": "json", "retmax": min(limit, 50),
-            "sort": "pub_date", "datetype": "pdat", "mindate": f"{from_date:%Y/%m/%d}", "maxdate": f"{to_date:%Y/%m/%d}"})
+            "sort": "pub_date" if sort == "date" else "relevance", "datetype": "pdat", "mindate": f"{from_date:%Y/%m/%d}", "maxdate": f"{to_date:%Y/%m/%d}"})
         ids = r.json().get("esearchresult", {}).get("idlist", [])
         if not ids:
             return []
@@ -203,9 +211,11 @@ class CrossrefAdapter(Adapter):
     name = "crossref"
     min_interval = 0.5
 
-    def search(self, query, from_date, to_date, limit=25):
-        params = {"query.bibliographic": query, "rows": min(limit, 50), "sort": "published", "order": "desc",
+    def search(self, query, from_date, to_date, limit=25, sort="date"):
+        params = {"query.bibliographic": query, "rows": min(limit, 50),
                   "filter": f"from-pub-date:{from_date},until-pub-date:{to_date},type:journal-article"}
+        if sort == "date":
+            params.update(sort="published", order="desc")  # 생략하면 Crossref 관련도순
         if self.contact_email:
             params["mailto"] = self.contact_email
         return self.parse(self._get("https://api.crossref.org/works", params).json())
@@ -238,7 +248,7 @@ class SemanticScholarAdapter(Adapter):
     name = "semanticscholar"
     min_interval = 1.1  # 키 없이 공유 풀 — 보수적으로 1 req/s
 
-    def search(self, query, from_date, to_date, limit=25):
+    def search(self, query, from_date, to_date, limit=25, sort="date"):  # Semantic Scholar 는 항상 관련도순
         headers = {"x-api-key": self.api_key} if self.api_key else None
         r = self._get("https://api.semanticscholar.org/graph/v1/paper/search", {
             "query": query, "limit": min(limit, 50), "publicationDateOrYear": f"{from_date}:{to_date}",

@@ -166,6 +166,17 @@ def rebuild_profile(db, ctx=None, use_llm: bool = True, force: bool = False) -> 
     return {"likes": len(pos), "dislikes": len(neg)}
 
 
+def paper_base(p: Paper, fb: Feedback | None, sm: PaperSummary | None) -> dict:
+    """문헌 카드에 필요한 공통 필드(점수 제외)."""
+    return {
+        "id": p.id, "title": p.title, "authors": p.authors, "journal": p.journal,
+        "published_date": p.published_date.isoformat() if p.published_date else None,
+        "doi": p.doi, "url": p.url or (f"https://doi.org/{p.doi}" if p.doi else ""), "oa_pdf_url": p.oa_pdf_url,
+        "sources": p.sources, "is_demo": p.is_demo, "has_abstract": bool((p.abstract or "").strip()),
+        "summary": sm.summary if sm else None, "summary_model": sm.model if sm else None,
+        "feedback": ({"verdict": fb.verdict, "reason_tags": fb.reason_tags} if fb else None)}
+
+
 def ranked(db, set_id: int | None, from_d: date | None = None, to_d: date | None = None) -> list[dict]:
     """세트에 속한 문헌을 점수순으로 돌려준다."""
     s = active_set(db, set_id)
@@ -195,14 +206,8 @@ def ranked(db, set_id: int | None, from_d: date | None = None, to_d: date | None
                             liked_vecs=liked, disliked_vecs=disliked, profile=profile, n_feedback=len(fbs))
         fb = fbs.get(p.id)
         sm = sums.get(p.id)
-        out.append({
-            "id": p.id, "title": p.title, "authors": p.authors, "journal": p.journal,
-            "published_date": p.published_date.isoformat() if p.published_date else None,
-            "doi": p.doi, "url": p.url or (f"https://doi.org/{p.doi}" if p.doi else ""), "oa_pdf_url": p.oa_pdf_url,
-            "sources": p.sources, "is_demo": p.is_demo, "has_abstract": bool((p.abstract or "").strip()),
-            "summary": sm.summary if sm else None, "summary_model": sm.model if sm else None,
-            "score": r["score"], "breakdown": r["breakdown"], "cold_start": r["cold_start"], "reason": rec.explain(r),
-            "feedback": ({"verdict": fb.verdict, "reason_tags": fb.reason_tags} if fb else None)})
+        out.append({**paper_base(p, fb, sm),
+                    "score": r["score"], "breakdown": r["breakdown"], "cold_start": r["cold_start"], "reason": rec.explain(r)})
     out.sort(key=lambda x: (-x["score"], x["published_date"] or ""), reverse=False)
     return out
 

@@ -7,13 +7,13 @@ import { Icon } from "./ui";
 export type Paper = {
   id: number; title: string; authors: string[]; journal: string; published_date: string | null; doi: string | null;
   url: string; oa_pdf_url: string; sources: string[]; is_demo: boolean; has_abstract: boolean; summary: string | null;
-  summary_model: string | null; score: number; breakdown: Record<string, number>; cold_start: boolean; reason: string;
+  summary_model: string | null; score: number; breakdown: Record<string, number | null>; cold_start: boolean; reason: string;
   feedback: { verdict: "like" | "dislike"; reason_tags: string[] } | null;
 };
 
 /** 피드백은 카드 안에서 바로 반영한다. 목록 순위는 다음 새로고침 때 갱신된다(누르는 도중 카드가 움직이지 않게). */
-export default function PaperCard({ paper, reasonTags, detailed = false }: {
-  paper: Paper; reasonTags: Record<string, string>; detailed?: boolean;
+export default function PaperCard({ paper, reasonTags, detailed = false, reasonLabel }: {
+  paper: Paper; reasonTags: Record<string, string>; detailed?: boolean; reasonLabel?: string;
 }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
@@ -65,10 +65,12 @@ export default function PaperCard({ paper, reasonTags, detailed = false }: {
         <div className="row"><span className="muted">{t("아직 요약하지 않았습니다.")}</span>
           <button className="btn sm" onClick={summarize} disabled={busy}>{t("요약 생성")}</button></div>
       )}
-      <div className="reason"><strong>{t("이 논문이 추천된 이유")}</strong> — {paper.reason}
+      <div className="reason"><strong>{reasonLabel || t("이 논문이 추천된 이유")}</strong> — {paper.reason}
         {detailed && (
           <div className="small muted" style={{ marginTop: 4 }}>
-            {t("점수")} {paper.score.toFixed(2)} · {t("키워드")} {paper.breakdown.keyword} · {t("유사도")} {paper.breakdown.embedding} · {t("프로필")} {paper.breakdown.profile} · {t("패널티")} {paper.breakdown.dislike_penalty}
+            {"relevance" in paper.breakdown
+              ? <>{t("점수")} {paper.score.toFixed(2)} · {t("검색 관련도")} {paper.breakdown.relevance} · {t("AI 판단")} {paper.breakdown.ai ?? "—"} · {t("내 선호")} {paper.breakdown.personal}</>
+              : <>{t("점수")} {paper.score.toFixed(2)} · {t("키워드")} {paper.breakdown.keyword} · {t("유사도")} {paper.breakdown.embedding} · {t("프로필")} {paper.breakdown.profile} · {t("패널티")} {paper.breakdown.dislike_penalty}</>}
           </div>
         )}
       </div>

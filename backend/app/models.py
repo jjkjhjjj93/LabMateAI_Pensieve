@@ -56,6 +56,18 @@ class Paper(Mixin, Base):
     embed_model: Mapped[str] = mapped_column(String(100), default="")
 
 
+class PaperSearch(Mixin, Base):
+    """문헌 직접 검색 기록. 결과 문헌은 papers 에 저장되지만 관심 세트(paper_sets)에는 넣지 않는다(추천 목록과 분리)."""
+    __tablename__ = "paper_searches"
+    query: Mapped[str] = mapped_column(Text)
+    options: Mapped[dict] = mapped_column(JSON, default=dict)   # {years, sources}
+    plan: Mapped[dict] = mapped_column(JSON, default=dict)      # {queries, keywords, intent, planner, ...}
+    results: Mapped[list] = mapped_column(JSON, default=list)   # [{paper_id, score, relevance, personal, ai, ai_reason, ...}]
+    status: Mapped[str] = mapped_column(String(20), default="queued")  # queued|running|done|error
+    message: Mapped[str] = mapped_column(Text, default="")
+    job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class PaperSet(Base):
     __tablename__ = "paper_sets"
     paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"), primary_key=True)

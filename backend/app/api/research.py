@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from ..core import jobs
 from ..db import get_db
-from ..models import Feedback, InterestKeyword, InterestSet, Paper, RecMetric
-from ..services import interests, papers as papers_svc, recommend as rec
+from ..models import Feedback, InterestKeyword, InterestSet, Paper, PaperSearch, RecMetric
+from ..services import interests, paper_search, papers as papers_svc, recommend as rec
 
 router = APIRouter()
 REASON_TAGS = {"off_topic": "주제 벗어남", "method_mismatch": "방법론 불일치", "journal_style": "저널 스타일 불일치",
@@ -130,6 +130,48 @@ class RefreshIn(BaseModel):
 def refresh(body: RefreshIn, db=Depends(get_db)):
     job = jobs.enqueue(db, "collect", papers_svc.collect, body.set_id, body.days)
     return {"job_id": job.id}
+
+
+# ---------------- 문헌 직접 검색 ----------------
+class SearchIn(BaseModel):
+    query: str = Field(min_length=2, max_length=500)
+    years: int = Field(5, ge=0, le=100)  # 최근 N년, 0 = 전체
+
+
+@router.post("/papers/search")
+def start_search(body: SearchIn, db=Depends(get_db)):
+    s = PaperSearch(query=body.query.strip(), options={"years": body.years})
+    db.add(s)
+    db.commit()
+    job = jobs.enqueue(db, "paper_search", paper_search.run, s.id)
+    s.job_id = job.id
+    db.commit()
+    return {"search_id": s.id, "job_id": job.id}
+
+
+@router.get("/papers/searches")
+def list_searches(limit: int = 10, db=Depends(get_db)):
+    rows = db.scalars(select(PaperSearch).order_by(PaperSearch.id.desc()).limit(min(max(limit, 1), 50))).all()
+    return [paper_search.summary_out(r) for r in rows]
+
+
+@router.get("/papers/searches/{sid}")
+def get_search(sid: int, db=Depends(get_db)):
+    s = db.get(PaperSearch, sid)
+    if s is None:
+        raise HTTPException(404, "검색 기록을 찾을 수 없습니다.")
+    n_fb = len(db.scalars(select(Feedback.id)).all())
+    return {**paper_search.summary_out(s), "plan": s.plan or {}, "items": paper_search.items(db, s),
+            "reason_tags": REASON_TAGS, "feedback_count": n_fb}
+
+
+@router.delete("/papers/searches/{sid}")
+def delete_search(sid: int, db=Depends(get_db)):
+    s = db.get(PaperSearch, sid)
+    if s:
+        db.delete(s)
+        db.commit()
+    return {"ok": True}
 
 
 @router.post("/papers/{paper_id}/summarize")

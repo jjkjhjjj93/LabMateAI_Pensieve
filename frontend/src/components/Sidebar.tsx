@@ -7,8 +7,9 @@ import { Icon } from "./ui";
 const MENU = [
   { to: "/", icon: "home", label: "홈", end: true },
   { to: "/interests", icon: "target", label: "관심 연구 영역" },
-  { to: "/papers", icon: "papers", label: "문헌 추천", sub: [
-    { to: "/papers", label: "추천 목록", end: true },
+  { to: "/papers", icon: "search", label: "문헌 검색", sub: [
+    { to: "/papers", label: "문헌 추천", end: true },
+    { to: "/papers/search", label: "직접 검색" },
     { to: "/papers/extraction", label: "Figure · 데이터 추출" },
   ] },
   { to: "/tasks", icon: "tasks", label: "할 일 · 일정", sub: [

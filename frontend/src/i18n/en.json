@@ -1,7 +1,7 @@
 {
   "홈": "Home",
   "관심 연구 영역": "Research Interests",
-  "문헌 추천": "Literature",
+  "문헌 추천": "Recommendations",
   "추천 목록": "Recommendations",
   "Figure · 데이터 추출": "Figure & Data Extraction",
   "할 일 · 일정": "Tasks & Calendar",
@@ -58,5 +58,9 @@
   "내 일정 추가": "Add my event",
   "Google 캘린더": "Google Calendar",
   "할 일 마감": "Task due dates",
-  "마일스톤": "Milestones"
+  "마일스톤": "Milestones",
+  "문헌 검색": "Literature search",
+  "직접 검색": "Direct search",
+  "검색": "Search",
+  "이 문헌을 찾은 이유": "Why this paper matched"
 }

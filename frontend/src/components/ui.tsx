@@ -15,7 +15,7 @@ const PATHS: Record<string, string> = {
   refresh: "M20 11a8 8 0 10-2.3 5.7M20 4v7h-7",
   thumbUp: "M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7",
   x: "M6 6l12 12M18 6L6 18", send: "M4 12l16-8-6 16-3-7z", external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
-  plus: "M12 5v14M5 12h14", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  plus: "M12 5v14M5 12h14", search: "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4.2-4.2", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

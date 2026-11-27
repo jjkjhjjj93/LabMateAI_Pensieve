@@ -224,3 +224,27 @@ details.acc summary { cursor: pointer; font-weight: 600; }
   .cal-items { display: none; }
   .cal-dots { display: flex; justify-content: center; }
 }
+
+/* ---------- 문헌 직접 검색 ---------- */
+.home-search { margin-bottom: var(--space-5); border-top: 3px solid var(--color-primary); }
+.home-search .panel-title { margin-bottom: var(--space-2); }
+.home-recent a { color: var(--color-text-muted); }
+.lit-search-bar { display: flex; align-items: center; gap: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-m); background: var(--color-surface); padding: 4px; }
+.lit-search-bar:focus-within { border-color: var(--color-primary); box-shadow: var(--focus-ring); }
+.lit-search-icon { display: inline-flex; padding: 0 6px 0 8px; color: var(--color-text-muted); }
+.lit-search-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 8px 6px; font: inherit; font-size: 15px; color: var(--color-text); }
+.lit-search-select { border: 0; border-left: 1px solid var(--color-border); background: transparent; padding: 6px 8px; margin-right: 4px; color: var(--color-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.lit-search-select:focus { outline: none; color: var(--color-text); }
+.lit-search-btn { padding: 8px 20px; border-radius: var(--radius-s); }
+.lit-plan { background: var(--color-surface-muted); }
+.lit-history { padding-right: 4px; }
+.lit-history a { color: inherit; text-decoration: none; }
+.lit-history.on { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-hover); font-weight: 600; }
+.lit-history-x { border: 0; background: transparent; cursor: pointer; color: var(--color-text-muted); font-size: 14px; line-height: 1; padding: 0 2px; }
+.lit-history-x:hover { color: var(--color-primary); }
+@media (max-width: 720px) {
+  .lit-search-bar { flex-wrap: wrap; }
+  .lit-search-input { flex-basis: calc(100% - 40px); }
+  .lit-search-select { border-left: 0; flex: 1; }
+  .home-recent { display: none; }
+}

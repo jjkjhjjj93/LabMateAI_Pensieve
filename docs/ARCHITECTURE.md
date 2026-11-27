@@ -132,7 +132,7 @@ LabMateAI_Pensieve/
 | 영역 | 엔드포인트 |
 |---|---|
 | 관심 영역 | `GET /dictionary` · `GET/POST /interest-sets` · `GET/PUT/DELETE /interest-sets/{id}` · `POST /interest-sets/{id}/activate` · `POST /interests/suggest`(자유 입력→키워드 후보) |
-| 문헌 | `GET /papers?range=7d\|30d\|custom&from&to&set_id` · `POST /papers/refresh`→job · `GET /papers/{id}` · `POST /papers/{id}/summarize` |
+| 문헌 | `GET /papers?range=7d\|30d\|custom&from&to&set_id` · `POST /papers/refresh`→job · `POST /papers/search {query, years}`→job(직접 검색: LLM 검색 계획 → 소스 관련도순 조회 → 점수 → LLM 재정렬, `paper_searches` 테이블) · `GET /papers/searches` · `GET/DELETE /papers/searches/{id}` · `GET /papers/{id}` · `POST /papers/{id}/summarize` |
 | 피드백·프로필 | `POST/DELETE /papers/{id}/feedback` · `GET/PUT /profile` · `POST /profile/reset` · `POST /profile/rebuild`→job · `GET /metrics/recommendation` |
 | 프로젝트 | `GET/POST /projects` · `GET/PUT/DELETE /projects/{id}` · `…/milestones` CRUD · `GET /projects/{id}/timeline?types=` |
 | 노트 | `GET/POST /notes` · `GET/PUT/DELETE /notes/{id}` · `GET /notes/todo-candidates` |
