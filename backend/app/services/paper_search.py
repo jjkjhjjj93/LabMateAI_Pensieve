@@ -12,7 +12,6 @@ import logging
 import re
 from datetime import date, timedelta
 
-import numpy as np
 from sqlalchemy import select
 
 from ..core import appsettings, embedding as emb_mod, llm as llm_mod

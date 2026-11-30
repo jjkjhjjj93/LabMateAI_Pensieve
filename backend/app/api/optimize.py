@@ -1,7 +1,6 @@
 """실험 최적화(LHS + 베이지안 최적화) API."""
 import csv
 import io
-import json
 from urllib.parse import quote
 
 import yaml

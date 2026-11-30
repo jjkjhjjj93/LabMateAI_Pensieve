@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from .models import Note, OptCampaign, OptImport, OptRun
+from .models import Note, OptImport
 from .services import optimize as svc
 from .services.bo import importer
 

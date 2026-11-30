@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 
 from ..core import appsettings, embedding as emb_mod, llm as llm_mod
-from ..models import (Feedback, InterestKeyword, InterestSet, Paper, PaperSet, PaperSummary, PreferenceProfile,
+from ..models import (Feedback, InterestSet, Paper, PaperSet, PaperSummary, PreferenceProfile,
                       RecMetric)
 from . import literature as lit, recommend as rec
 

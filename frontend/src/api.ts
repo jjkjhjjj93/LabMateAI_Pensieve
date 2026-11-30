@@ -54,5 +54,4 @@ export function fmtDateTime(s?: string | null): string {
   const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + "Z");
   return d.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 }
-export const fmtDate = (s?: string | null) => (s ? s.slice(0, 10) : "");
 export const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };

@@ -2,8 +2,6 @@
 모델 진단, 운전 권장 범위, 확인 실험 판정."""
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from .acquire import Acq, _num, effective_params, fit_models, predict_original

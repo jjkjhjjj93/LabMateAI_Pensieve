@@ -289,14 +289,5 @@ def _full_text(c: dict, sendable: list[dict], numeric) -> str:
     return sendable[idx]["chunk"].text
 
 
-def source_detail(db, source_type: str, source_id: int) -> dict | None:
-    """인용 클릭 시 원문 위치를 보여주기 위한 정보."""
-    if source_type == "note":
-        n = db.get(Note, source_id)
-        return n and {"type": "note", "id": n.id, "project_id": n.project_id, "title": n.title}
-    f = db.get(File, source_id)
-    return f and {"type": "file", "id": f.id, "project_id": f.project_id, "filename": f.filename}
-
-
 def dumps(obj) -> str:
     return json.dumps(obj, ensure_ascii=False)
