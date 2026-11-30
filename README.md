@@ -56,8 +56,8 @@ git pull
 
 | 프로그램 | 버전 | 받는 곳 |
 |---|---|---|
-| Python | 3.10 – 3.14 | <https://www.python.org> (Windows: 설치 화면에서 **"Add python.exe to PATH"** 체크) |
-| Node.js | 20 이상 (LTS 권장) | <https://nodejs.org> |
+| Python (필수)| 3.10 – 3.14 | <https://www.python.org> (Windows: 설치 화면에서 **"Add python.exe to PATH"** 체크) |
+| Node.js (필수)| 20 이상 (LTS 권장) | <https://nodejs.org> |
 | Git (선택) | 최신 | <https://git-scm.com> — ‘참고: git으로 내려받기’를 쓸 때만 필요 |
 
 ### 패키지
