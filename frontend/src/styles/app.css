@@ -274,3 +274,19 @@ details.acc summary { cursor: pointer; font-weight: 600; }
 .week-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .week-item-title a { color: inherit; }
 .week-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+
+/* ---------- 따로 스크롤되는 영역(홈 최신 문헌) ---------- */
+.scroll-area { position: relative; }
+.scroll-area-body { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+.scroll-area-body:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.scroll-area-body::-webkit-scrollbar { width: 8px; }
+.scroll-area-body::-webkit-scrollbar-thumb { background: var(--color-border-strong); border-radius: 8px; }
+.scroll-area::before, .scroll-area::after { content: ""; position: absolute; left: 0; right: 10px; height: 28px; pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 1; }
+.scroll-area::before { top: 0; background: linear-gradient(var(--color-surface-muted), transparent); border-radius: var(--radius-m) var(--radius-m) 0 0; }
+.scroll-area::after { bottom: 0; background: linear-gradient(transparent, var(--color-surface-muted)); border-radius: 0 0 var(--radius-m) var(--radius-m); }
+.scroll-area.at-top-more::before, .scroll-area.at-bottom-more::after { opacity: 1; }
+.scroll-area-top { position: absolute; top: 8px; right: 18px; z-index: 2; border: 1px solid var(--color-border-strong); background: var(--color-surface); border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; box-shadow: var(--shadow); }
+.scroll-area-top:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.home-papers { max-height: calc(100vh - 140px); padding: var(--space-3); background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-m); }
+@media (max-width: 1080px) { .home-papers { max-height: 70vh; } }
+@media (prefers-reduced-motion: reduce) { .scroll-area::before, .scroll-area::after { transition: none; } }

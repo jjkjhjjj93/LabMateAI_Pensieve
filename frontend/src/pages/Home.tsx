@@ -5,6 +5,7 @@ import { api, qs } from "../api";
 import LitSearchBox from "../components/LitSearchBox";
 import PaperCard, { Paper } from "../components/PaperCard";
 import RagChat from "../components/RagChat";
+import ScrollArea from "../components/ScrollArea";
 import TodayPanel from "../components/TodayPanel";
 import { CardSkeleton, Empty, ErrorNote, Icon, JobProgress, PageHead } from "../components/ui";
 import { useApi, useJob } from "../hooks";
@@ -55,9 +56,14 @@ export default function Home() {
               <Empty title={t("이 기간에 수집된 문헌이 없습니다")}>{t("‘새로고침’을 눌러 최신 문헌을 수집하거나 기간을 넓혀 보세요.")}</Empty>
             ) : (
               <>
-                {papers.data.cold_start && <p className="small muted">{t("피드백 {{n}}건 — 10건이 모이기 전까지는 키워드 중심으로 추천합니다.", { n: papers.data.feedback_count })}</p>}
-                {papers.data.items.map((p: Paper) => <PaperCard key={p.id} paper={p} reasonTags={papers.data.reason_tags} />)}
-                {papers.data.total > papers.data.items.length && <Link to="/papers" className="btn" style={{ alignSelf: "center" }}>{t("문헌 {{n}}건 모두 보기", { n: papers.data.total })}</Link>}
+                <p className="small muted" style={{ margin: 0 }}>
+                  {papers.data.cold_start && <>{t("피드백 {{n}}건 — 10건이 모이기 전까지는 키워드 중심으로 추천합니다.", { n: papers.data.feedback_count })} · </>}
+                  {t("목록 위에서 스크롤하면 문헌 목록만, 목록 밖에서 스크롤하면 전체 화면이 움직입니다.")}
+                </p>
+                <ScrollArea label={t("최신 문헌 목록 (목록 안에서 따로 스크롤)")} className="home-papers stack" deps={[papers.data]}>
+                  {papers.data.items.map((p: Paper) => <PaperCard key={p.id} paper={p} reasonTags={papers.data.reason_tags} />)}
+                  {papers.data.total > papers.data.items.length && <Link to="/papers" className="btn" style={{ alignSelf: "center" }}>{t("문헌 {{n}}건 모두 보기", { n: papers.data.total })}</Link>}
+                </ScrollArea>
               </>
             )}
         </section>
