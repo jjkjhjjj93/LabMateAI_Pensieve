@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { api, qs, todayStr } from "../../api";
 import { useApi, useToast } from "../../hooks";
 import { Empty, ErrorNote, Modal, Skeleton, Toast } from "../ui";
+import SendNoteModal from "../optimize/SendNoteModal";
 import FilesPanel from "./FilesPanel";
 
 type Field = { name: string; value: string; unit: string };
@@ -40,6 +41,7 @@ export default function NotesPanel({ projectId, focusNote }: { projectId: number
   const [structured, setStructured] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [sendOpt, setSendOpt] = useState(false);
   const toast = useToast();
 
   const open = async (id: number) => {
@@ -106,6 +108,9 @@ export default function NotesPanel({ projectId, focusNote }: { projectId: number
           <div className="row">
             <button className="btn primary" onClick={save} disabled={!dirty && !!form.id}>{t("저장")}</button>
             {form.id && <button className="btn" onClick={() => setConfirmDel(true)}>{t("삭제")}</button>}
+            {form.id && structured && form.conditions.some((c) => c.name.trim()) && (
+              <button className="btn" disabled={dirty} title={dirty ? t("먼저 저장하세요") : t("실험 조건·결과를 실험 최적화 캠페인의 실험으로 보냅니다")}
+                onClick={() => setSendOpt(true)}>{t("실험 최적화로 보내기")}</button>)}
             {dirty && <span className="small muted">{t("저장하지 않은 변경이 있습니다.")}</span>}
           </div>
           {form.id ? (
@@ -113,6 +118,7 @@ export default function NotesPanel({ projectId, focusNote }: { projectId: number
           ) : <p className="small muted">{t("노트를 저장하면 파일을 첨부할 수 있습니다.")}</p>}
         </div>
       )}
+      {sendOpt && form.id && <SendNoteModal noteId={form.id} onClose={() => setSendOpt(false)} />}
       {confirmDel && (
         <Modal title={t("노트 삭제")} onClose={() => setConfirmDel(false)}>
           <p>{t("‘{{name}}’ 노트를 삭제할까요? 이 작업은 되돌릴 수 없습니다. 첨부 파일은 프로젝트에 남습니다.", { name: form.title })}</p>

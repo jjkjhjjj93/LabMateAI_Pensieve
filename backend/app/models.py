@@ -312,3 +312,72 @@ class AppSetting(Base):
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text, default="")
     encrypted: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+# ---- 실험 최적화 (LHS + 베이지안 최적화) ----
+class OptCampaign(Mixin, Base):
+    __tablename__ = "opt_campaigns"
+    name: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    config: Mapped[dict] = mapped_column(JSON, default=dict)          # 정리된 설정(모듈 1)
+    config_version: Mapped[int] = mapped_column(Integer, default=1)
+    config_history: Mapped[list] = mapped_column(JSON, default=list)  # [{version, config, at, note}]
+    status: Mapped[str] = mapped_column(String(20), default="setup")  # setup|initial|running|confirming|done
+    design: Mapped[dict] = mapped_column(JSON, default=dict)          # 초기 설계 정보(방법, 품질, 시드, 반복점 …)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    import_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class OptRun(Mixin, Base):
+    __tablename__ = "opt_runs"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("opt_campaigns.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer, default=0)             # 캠페인 안 실험 번호
+    batch: Mapped[int] = mapped_column(Integer, default=0)           # 0 = 불러온 데이터, 1 = 초기 설계, 2… = 제안 라운드
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # imported|initial|bo|manual|replicate|reference|confirm
+    params_set: Mapped[dict] = mapped_column(JSON, default=dict)
+    params_actual: Mapped[dict] = mapped_column(JSON, default=dict)
+    original_params: Mapped[dict] = mapped_column(JSON, default=dict)  # 수정 후 승인 시 원래 제안값
+    outcomes: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="proposed")  # proposed|approved|running|completed|failed|rejected|excluded
+    failure_kind: Mapped[str] = mapped_column(String(20), default="")  # equipment|condition
+    quality_flags: Mapped[list] = mapped_column(JSON, default=list)
+    proposal_info: Mapped[dict] = mapped_column(JSON, default=dict)
+    reason: Mapped[str] = mapped_column(Text, default="")              # 거절·제외·실패 사유
+    operator: Mapped[str] = mapped_column(String(100), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    note_id: Mapped[int | None] = mapped_column(ForeignKey("notes.id", ondelete="SET NULL"), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class OptModel(Mixin, Base):
+    __tablename__ = "opt_models"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("opt_campaigns.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(100), default="GP Matérn 5/2 + ARD")
+    info: Mapped[dict] = mapped_column(JSON, default=dict)            # 결과값별 하이퍼파라미터·교차검증
+    run_ids: Mapped[list] = mapped_column(JSON, default=list)
+    config_version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class OptSuggestion(Mixin, Base):
+    __tablename__ = "opt_suggestions"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("opt_campaigns.id", ondelete="CASCADE"), index=True)
+    model_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    batch: Mapped[int] = mapped_column(Integer, default=0)
+    acquisition: Mapped[str] = mapped_column(String(200), default="")
+    candidates: Mapped[list] = mapped_column(JSON, default=list)
+    info: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class OptImport(Mixin, Base):
+    __tablename__ = "opt_imports"
+    source_kind: Mapped[str] = mapped_column(String(20), default="file")  # file|campaign
+    filename: Mapped[str] = mapped_column(String(500), default="")
+    file_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_campaign_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    header: Mapped[list] = mapped_column(JSON, default=list)
+    rows: Mapped[list] = mapped_column(JSON, default=list)
+    mapping: Mapped[list] = mapped_column(JSON, default=list)
+    compat: Mapped[list] = mapped_column(JSON, default=list)
+    campaign_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

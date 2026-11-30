@@ -128,6 +128,7 @@ export default function FilesPanel({ projectId, noteId, focus, compact = false }
           <div className="panel-title" style={{ marginBottom: 0 }}><h3>{cur.filename}</h3>
             <div className="row">
               {cur.kind === "pdf" && <Link className="btn sm" to={`/papers/extraction?file=${cur.id}`}>{t("Figure · 데이터 추출")}</Link>}
+              {cur.kind === "table" && <Link className="btn sm" to={`/optimize/new?file=${cur.id}`} title={t("이 표를 이전 실험 데이터로 불러와 실험 최적화 캠페인을 만듭니다")}>{t("실험 최적화로 가져오기")}</Link>}
               <a className="btn sm" href={api.url(`/files/${cur.id}/download${qs({ v: ver })}`)}>{t("내려받기")}</a>
               <button className="btn sm ghost" onClick={() => setOpen(null)}>{t("닫기")}</button>
             </div></div>

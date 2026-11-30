@@ -18,6 +18,9 @@ const Materials = lazy(() => import("./pages/Materials"));
 const Reaction = lazy(() => import("./pages/Reaction"));
 const Calendar = lazy(() => import("./pages/Calendar"));
 const PaperSearch = lazy(() => import("./pages/PaperSearch"));
+const OptimizeList = lazy(() => import("./pages/optimize/OptimizeList"));
+const OptimizeNew = lazy(() => import("./pages/optimize/OptimizeNew"));
+const OptimizeCampaign = lazy(() => import("./pages/optimize/OptimizeCampaign"));
 
 export default function App() {
   const { t } = useTranslation();
@@ -42,6 +45,9 @@ export default function App() {
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/tasks/calendar" element={<Calendar />} />
           <Route path="/notes" element={<Notes />} />
+          <Route path="/optimize" element={<OptimizeList />} />
+          <Route path="/optimize/new" element={<OptimizeNew />} />
+          <Route path="/optimize/:id" element={<OptimizeCampaign />} />
           <Route path="/materials" element={<Materials />} />
           <Route path="/materials/reaction" element={<Reaction />} />
           <Route path="/safety" element={<Safety view="msds" />} />

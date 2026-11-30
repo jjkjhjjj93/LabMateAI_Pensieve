@@ -17,6 +17,10 @@ const MENU = [
     { to: "/tasks/calendar", label: "캘린더" },
   ] },
   { to: "/notes", icon: "notes", label: "연구 노트" },
+  { to: "/optimize", icon: "optimize", label: "실험 최적화", sub: [
+    { to: "/optimize", label: "캠페인 목록", end: true },
+    { to: "/optimize/new", label: "새 캠페인" },
+  ] },
   { to: "/materials", icon: "flask", label: "물질 및 반응 정보", sub: [
     { to: "/materials", label: "물질정보", end: true },
     { to: "/materials/reaction", label: "반응정보" },

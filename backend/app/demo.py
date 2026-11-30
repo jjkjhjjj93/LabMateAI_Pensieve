@@ -73,10 +73,22 @@ def _upload(db, when: date, **kw):
     return res["file"]
 
 
+def _add_optimize_to_existing(db, today: date | None) -> dict:
+    """이전 버전에서 만든 데모 폴더에는 실험 최적화 데모가 없다 — 그것만 추가한다(다른 데이터는 건드리지 않음)."""
+    from .models import OptCampaign
+
+    p1 = db.scalar(select(Project).where(Project.name == "CO2 수소화 촉매 스크리닝"))
+    if p1 is None or db.scalar(select(OptCampaign)) is not None:
+        return {"skipped": True}
+    from . import demo_optimize
+
+    return {"skipped": True, "optimize": demo_optimize.seed(db, today or date.today(), p1.id, _upload)}
+
+
 def seed(db, today: date | None = None) -> dict:
     """데모 데이터를 넣는다. 이미 프로젝트가 있으면 아무것도 하지 않는다."""
     if db.scalar(select(Project)) is not None:
-        return {"skipped": True}
+        return _add_optimize_to_existing(db, today)
     today = today or date.today()
     d = lambda n: today - timedelta(days=n)  # noqa: E731
     first = today.replace(day=1)
@@ -180,4 +192,9 @@ def seed(db, today: date | None = None) -> dict:
                 Todo(title="연구실 안전교육 수료증 제출", priority="low", due_date=today),
                 Todo(title="CZA-1 촉매 XRD 측정", priority="normal", due_date=d(2), project_id=p1.id, done=True)])
     db.commit()
-    return {"projects": 3, "notes": len(notes), "papers": len(PAPERS), "screening_file_id": f_scr.id}
+
+    # --- 실험 최적화(초기 조건 없음 / 있음) ---
+    from . import demo_optimize
+
+    opt = demo_optimize.seed(db, today, p1.id, _upload)
+    return {"projects": 3, "notes": len(notes), "papers": len(PAPERS), "screening_file_id": f_scr.id, "optimize": opt}

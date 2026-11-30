@@ -81,7 +81,8 @@ def main() -> int:
         init_db()
         with SessionLocal() as db:
             r = seed(db)
-        print("\n  데모 데이터: " + ("이미 들어 있습니다." if r.get("skipped") else "넣었습니다.")
+        msg = "넣었습니다." if not r.get("skipped") else "이미 들어 있습니다." + (" (실험 최적화 데모를 추가했습니다.)" if r.get("optimize") else "")
+        print("\n  데모 데이터: " + msg
               + f" (저장 위치: {os.environ['DATA_DIR']})", flush=True)
 
     if args.open_browser:

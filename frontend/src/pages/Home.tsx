@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api, qs } from "../api";
 import LitSearchBox from "../components/LitSearchBox";
+import HomeOptimizeCard from "../components/optimize/HomeOptimizeCard";
 import PaperCard, { Paper } from "../components/PaperCard";
 import RagChat from "../components/RagChat";
 import ScrollArea from "../components/ScrollArea";
@@ -69,6 +70,7 @@ export default function Home() {
         </section>
         <div className="home-side">
           <TodayPanel />
+          <HomeOptimizeCard />
           <div className="card"><RagChat /></div>
         </div>
       </div>
