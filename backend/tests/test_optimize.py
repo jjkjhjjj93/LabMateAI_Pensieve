@@ -358,3 +358,48 @@ def test_unit_convert_and_templates(client):
     for t in client.get(f"{API}/templates").json():
         assert validate(t["config"])["errors"] == [] or t["id"] == "blank"
     assert initial_count(validate(CFG)["config"], 3) == 9
+
+
+def test_notes_to_new_campaign_from_blank(client, db):
+    """템플릿 없이 연구 노트에서 시작: 조건 → 변수(글자 값 하나뿐이면 고정 조건), 결과 → 결과값, 단위 통일, 노트 연결."""
+    from datetime import date
+
+    from app.models import Note
+
+    def note(title, conds, res):
+        n = Note(title=title, note_date=date(2026, 11, 20),
+                 structured={"conditions": [{"name": k, "value": v, "unit": u} for k, v, u in conds],
+                             "results": [{"name": k, "value": v, "unit": u} for k, v, u in res]})
+        db.add(n)
+        db.commit()
+        return n
+    a = note("A", [("반응 온도", "513.15", "K"), ("압력", "3", "MPa"), ("촉매", "CZZ", ""), ("분위기", "공기", "")], [("수율", "55", "%")])
+    b = note("B", [("반응 온도", "250", "°C"), ("압력", "4", "MPa"), ("촉매", "CZA", ""), ("분위기", "공기", "")], [("수율", "60", "%"), ("CO 선택도", "20", "%")])
+    c = note("C", [("반응 온도", "260", "°C"), ("압력", "2", "MPa"), ("촉매", "CZA", ""), ("분위기", "공기", "")], [])
+    plain = note("빈 노트", [], [])
+    assert {x["id"] for x in client.get(f"{API}/note-candidates").json()} == {a.id, b.id, c.id}
+    assert client.post(f"{API}/imports", data={"note_ids": str(plain.id)}).status_code == 400
+    imp = client.post(f"{API}/imports", data={"note_ids": f"{a.id},{b.id},{c.id}"}).json()
+    assert imp["source_kind"] == "notes" and [n["id"] for n in imp["notes"]] == [a.id, b.id, c.id]
+    m = {x["name"]: x for x in imp["mapping"] if not x.get("hidden")}
+    assert m["반응 온도"]["role"] == "param" and m["반응 온도"]["unit"] == "°C" and m["반응 온도"]["section"] == "conditions"
+    assert m["촉매"]["role"] == "param" and m["촉매"]["type"] == "categorical" and m["분위기"]["role"] == "fixed"
+    assert m["수율"]["role"] == "outcome" and m["CO 선택도"]["role"] == "outcome" and m["수율"]["section"] == "results"
+    d = imp["draft_config"]
+    t = next(p for p in d["parameters"] if p["name"] == "반응 온도")
+    assert t["bounds"] == [240.0, 260.0] and d["outcomes"][0] == {"name": "수율", "role": "objective", "direction": "maximize", "unit": "%"}
+    assert any("최대화 목표" in r for r in d["review"]) and d["fixed"][0]["value"] == "공기"
+    cfg = {**d, "campaign": "노트에서 시작", "parameters": [{**t, "bounds": [200, 280]}, {"name": "압력", "type": "continuous", "bounds": [1, 8], "unit": "MPa"},
+                                                          next(p for p in d["parameters"] if p["name"] == "촉매")]}
+    chk = client.post(f"{API}/imports/{imp['id']}/check", json={"config": cfg}).json()
+    assert [r["status"] for r in chk["rows"]] == ["include", "include", "include"] and chk["usable"] == 2
+    camp = client.post(f"{API}/campaigns", json={"config": cfg, "import_id": imp["id"]}).json()
+    runs = client.get(f"{API}/campaigns/{camp['id']}").json()["runs"]
+    by = {r["note_id"]: r for r in runs}
+    assert by[a.id]["status"] == "completed" and by[a.id]["params_set"]["반응 온도"] == 240.0 and "연구 노트 ‘A’" in by[a.id]["notes"]
+    assert by[c.id]["status"] == "approved" and by[b.id]["outcomes"] == {"수율": 60.0, "CO 선택도": 20.0}
+    # 노트 하나뿐: 값 하나를 가운데로 둔 임시 범위 + 확인 안내
+    one = client.post(f"{API}/imports", data={"note_ids": str(c.id)}).json()
+    p = next(x for x in one["draft_config"]["parameters"] if x["name"] == "압력")
+    assert p["bounds"] == [1.0, 3.0] and any("값이 하나" in r for r in one["draft_config"]["review"])
+    assert one["draft_config"]["outcomes"] == [] and any("결과값이 없습니다" in r for r in one["draft_config"]["review"])

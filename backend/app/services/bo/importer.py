@@ -4,6 +4,7 @@
 단위 변환·범주 표기 통일을 거쳐 설정 초안을 만든다. 설정이 확정되면 실험마다 호환성을 검사한다."""
 from __future__ import annotations
 
+import math
 import re
 
 from ..tables import load_table, to_num
@@ -121,7 +122,7 @@ def apply_mapping(header: list[str], rows: list[list], mapping: list[dict]) -> l
 
 def draft_config(mapping: list[dict], recs: list[dict], name: str = "") -> dict:
     """매핑 결과로 모듈 1 설정 초안을 채운다(범위 = 최솟값–최댓값, 고유값이 적으면 이산·범주)."""
-    params, fixed, outs = [], [], []
+    params, fixed, outs, review = [], [], [], []
     for c in mapping:
         unit = c.get("convert_to") or c.get("unit") or ""
         vals = [r[{"param": "params", "fixed": "fixed", "outcome": "outcomes"}[c["role"]]].get(c["name"])
@@ -134,19 +135,107 @@ def draft_config(mapping: list[dict], recs: list[dict], name: str = "") -> dict:
                 params.append({"name": c["name"], "type": "discrete", "values": sorted({float(v) for v in vals}), "unit": unit})
             else:
                 lo, hi = (min(vals), max(vals)) if vals else (0, 1)
-                if lo == hi:
-                    hi = lo + 1
+                if lo == hi:  # 값이 하나뿐이면 그 값을 가운데로 둔 임시 범위(사용자가 확인)
+                    lo, hi = _around(lo)
+                    review.append(f"변수 ‘{c['name']}’: 데이터에 값이 하나({vals[0] if vals else '없음'})뿐이라 임시 범위 {lo:g}–{hi:g}{(' ' + unit) if unit else ''}을(를) 넣었습니다. 탐색할 범위로 고쳐 주세요.")
+                elif len(set(vals)) < 3:
+                    review.append(f"변수 ‘{c['name']}’: 범위 {lo:g}–{hi:g}은(는) 데이터 값으로 정했습니다. 더 넓게 탐색하려면 넓혀 주세요.")
                 params.append({"name": c["name"], "type": c["type"] if c["type"] in ("continuous", "integer") else "continuous",
                                "bounds": [lo, hi], "unit": unit})
         elif c["role"] == "fixed":
             fixed.append({"name": c["name"], "value": vals[0] if vals else "", "unit": unit})
         elif c["role"] == "outcome":
             outs.append({"name": c["name"], "role": "objective" if not outs else "observe", "direction": "maximize", "unit": unit})
+    if not outs:
+        review.append("결과값이 없습니다. ‘3. 결과값’에 최적화할 결과(예: 수율)의 이름과 방향을 입력하세요.")
+    else:
+        review.append(f"결과값 ‘{outs[0]['name']}’을(를) 최대화 목표로 두었습니다. 방향(최대화·최소화)과 다른 결과값의 역할(목표·제약·관찰)을 확인하세요.")
+    review.append("예산(전체 실험 횟수·배치 크기)은 기본값입니다. 실제 계획에 맞게 고치세요.")
     return {"campaign": name, "parameters": params, "fixed": fixed, "outcomes": outs, "parameter_constraints": [],
-            "budget": {"total_runs": max(20, len(recs) + 12), "initial_runs": "auto", "batch_size": 4, "replicates": 2}}
+            "budget": {"total_runs": max(24, len(recs) + 16), "initial_runs": "auto", "batch_size": 4, "replicates": 2},
+            "review": review}
 
 
-def compatibility(space: Space, cfg: dict, recs: list[dict], include_fixed_mismatch: bool = False) -> list[dict]:
+def _nice(v: float) -> float:
+    if v == 0:
+        return 0.0
+    mag = 10 ** math.floor(math.log10(abs(v)))
+    return round(v / mag * 2) / 2 * mag
+
+
+def _around(v: float) -> tuple[float, float]:
+    """값 하나를 가운데로 둔 임시 범위: 양수는 0.5배–1.5배, 0 이면 0–1, 음수는 1.5배–0.5배."""
+    if v > 0:
+        return _nice(v * 0.5), _nice(v * 1.5)
+    if v < 0:
+        return _nice(v * 1.5), _nice(v * 0.5)
+    return 0.0, 1.0
+
+
+NOTE_COL = "__note_id"
+
+
+def notes_table(notes: list) -> tuple[list[str], list[list], dict]:
+    """연구 노트들의 ‘실험 기록 필드’(조건·결과)를 표(한 노트 = 한 실험)로 만든다.
+    같은 이름의 필드는 한 열로 모으고, 단위가 다르면 가장 많이 쓴 단위로 변환한다. 숨은 열에 노트 id 를 둔다."""
+    cols: dict = {}  # 이름 → {section, units: [단위…]}
+    for n in notes:
+        st = n.structured or {}
+        for section in ("conditions", "results"):
+            for it in st.get(section, []):
+                name = str(it.get("name") or "").strip()
+                if not name:
+                    continue
+                c = cols.setdefault(name, {"section": section, "units": []})
+                c["units"].append(str(it.get("unit") or "").strip())
+    for c in cols.values():
+        us = [u for u in c["units"] if u]
+        c["unit"] = max(set(us), key=us.count) if us else ""
+    names = list(cols)
+    header = [f"{n} ({cols[n]['unit']})" if cols[n]["unit"] else n for n in names] + [NOTE_COL]
+    rows, problems = [], []
+    for n in notes:
+        st = n.structured or {}
+        vals = {}
+        for section in ("conditions", "results"):
+            for it in st.get(section, []):
+                name = str(it.get("name") or "").strip()
+                if not name:
+                    continue
+                v, u = it.get("value"), str(it.get("unit") or "").strip()
+                x = to_num(v)
+                if x is not None and u and cols[name]["unit"] and u != cols[name]["unit"]:
+                    try:
+                        x = round(convert(x, u, cols[name]["unit"]), 10)
+                    except ValueError:
+                        problems.append(f"노트 ‘{n.title}’의 ‘{name}’ 단위 {u}를 {cols[name]['unit']}(으)로 바꿀 수 없어 비워 두었습니다.")
+                        x, v = None, None
+                vals[name] = x if x is not None else (v if v not in (None, "") else None)
+        rows.append([vals.get(nm) for nm in names] + [n.id])
+    return header, rows, {"sections": {nm: cols[nm]["section"] for nm in names}, "problems": problems}
+
+
+def suggest_mapping_notes(header: list[str], rows: list[list], sections: dict) -> list[dict]:
+    """노트 필드: ‘실험 조건’은 변수(값이 모두 같은 글자 값이면 고정 조건), ‘결과 수치’는 결과값으로 나눈다."""
+    out = suggest_mapping(header, rows)
+    for c in out:
+        if c["column"] == NOTE_COL:
+            c.update(role="ignore", hidden=True, section="")
+            continue
+        sec = sections.get(c["name"], "conditions")
+        c["section"] = sec
+        if sec == "results":
+            c["role"], c["type"] = ("outcome", "continuous") if c["numeric"] else ("ignore", "categorical")
+        elif c["numeric"]:  # 노트 몇 개만으로는 수준을 알 수 없으므로 연속 변수로 두고 사용자가 바꾼다
+            c["role"], c["type"] = "param", "continuous"
+        else:
+            c["role"], c["type"] = ("param", "categorical") if c["n_unique"] >= 2 else ("fixed", "categorical")
+        c["issue_rows"] = []
+    return out
+
+
+def compatibility(space: Space, cfg: dict, recs: list[dict], include_fixed_mismatch: bool = False,
+                  allow_no_result: bool = False) -> list[dict]:
     """설정 확정 후 실험마다 호환성 검사: 포함 / 제외와 사유."""
     out = []
     fixed = {f["name"]: f for f in cfg.get("fixed", [])}
@@ -160,12 +249,20 @@ def compatibility(space: Space, cfg: dict, recs: list[dict], include_fixed_misma
                 if not include_fixed_mismatch:
                     status = "exclude"
         x = {p["name"]: rec["params"].get(p["name"]) for p in design_params(cfg)}
-        if not space.in_bounds(x):
+        missing = [p["name"] for p in design_params(cfg) if x.get(p["name"]) in (None, "") and space.is_active(p, x)]
+        if missing:
+            reasons.append(f"변수 값 없음({', '.join(missing)}) → 학습에서 제외, 기록은 보관")
+            status = "out_of_bounds" if status == "include" else status
+        elif not space.in_bounds(x):
             reasons.append("변수가 현재 범위 밖(학습에서 제외, 기록은 보관)")
             status = "out_of_bounds" if status == "include" else status
         if not any(rec["outcomes"].get(n) is not None for n in objs):
-            reasons.append("목표 결과값 없음")
-            status = "exclude"
+            if allow_no_result:  # 연구 노트: 결과가 아직 없는 실험은 ‘진행할 실험’으로 넣는다
+                if status == "include":
+                    reasons.append("목표 결과값 없음 → 진행할 실험(승인)으로 추가")
+            else:
+                reasons.append("목표 결과값 없음")
+                status = "exclude"
         flags = quality_flags(cfg, rec["outcomes"])
         if flags:
             reasons += flags

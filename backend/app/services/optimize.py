@@ -138,13 +138,13 @@ def check_import(db, imp: OptImport, raw: dict, include_fixed_mismatch: bool = F
         return {"errors": v["errors"], "rows": []}
     space = Space(v["config"])
     recs = _records_of(db, imp)
-    comp = importer.compatibility(space, v["config"], recs, include_fixed_mismatch)
+    comp = importer.compatibility(space, v["config"], recs, include_fixed_mismatch, allow_no_result=imp.source_kind == "notes")
     for r, cc in zip(recs, comp):
         cc["params"] = r["params"]
         cc["outcomes"] = r["outcomes"]
     imp.compat = [{k: _jsonable(vv) if not isinstance(vv, dict) else {kk: _jsonable(x) for kk, x in vv.items()} for k, vv in cc.items()} for cc in comp]
     db.commit()
-    ok = [cc for cc in comp if cc["status"] in ("include", "flagged")]
+    ok = [cc for cc in comp if cc["status"] in ("include", "flagged") and "진행할 실험" not in " ".join(cc["reasons"])]
     ex = [space.encode({p["name"]: cc["params"].get(p["name"]) for p in space.params}) for cc in ok]
     cover = design.coverage_report(space, np.array(ex)) if ex else None
     n_init = design.initial_count(v["config"], space.d)
@@ -155,7 +155,8 @@ def check_import(db, imp: OptImport, raw: dict, include_fixed_mismatch: bool = F
 def _merge_import(db, c: OptCampaign, imp: OptImport, include_rows: dict, include_fixed_mismatch: bool):
     space = space_of(c)
     recs = _records_of(db, imp)
-    comp = importer.compatibility(space, c.config, recs, include_fixed_mismatch)
+    comp = importer.compatibility(space, c.config, recs, include_fixed_mismatch, allow_no_result=imp.source_kind == "notes")
+    note_col = imp.header.index(importer.NOTE_COL) if imp.source_kind == "notes" and importer.NOTE_COL in imp.header else None
     seq = 0
     for rec, cc in zip(recs, comp):
         want = include_rows.get(str(rec["row"]))
@@ -168,8 +169,16 @@ def _merge_import(db, c: OptCampaign, imp: OptImport, include_rows: dict, includ
                    quality_flags=[x for x in cc["reasons"] if "범위 밖" in x or "허용 범위" in x],
                    notes=f"불러온 데이터 {'행 ' + str(rec['row']) if imp.source_kind == 'file' else '이전 캠페인 실험 #' + str(rec['row'])}",
                    completed_at=datetime.now())
+        if note_col is not None:  # 연구 노트에서 온 실험은 노트와 연결
+            nid = imp.rows[rec["row"] - 2][note_col]
+            n = db.get(Note, int(nid)) if nid else None
+            r.note_id = n.id if n else None
+            r.notes = f"연구 노트 ‘{n.title}’({n.note_date})에서 가져옴" if n else "연구 노트에서 가져옴"
+            if not _has_objective(c, r.outcomes):  # 결과가 없는 노트는 진행할 실험(승인)으로
+                r.status, r.completed_at = "approved", None
         if status == "out_of_bounds":
-            r.status, r.reason = "excluded", "현재 변수 범위 밖(학습에서 제외, 기록 보관)"
+            why = next((x for x in cc["reasons"] if x.startswith("변수 값 없음")), "현재 변수 범위 밖(학습에서 제외, 기록 보관)")
+            r.status, r.reason = "excluded", why
         db.add(r)
     imp.campaign_id = c.id
     db.flush()

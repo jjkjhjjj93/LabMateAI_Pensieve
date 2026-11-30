@@ -289,12 +289,15 @@ def _file(data: bytes, filename: str, mt: str) -> Response:
 
 
 # ---------------- 이전 데이터 불러오기 ----------------
-def _import_out(imp: OptImport) -> dict:
-    recs = importer.apply_mapping(imp.header, imp.rows, imp.mapping) if imp.source_kind == "file" else []
-    draft = importer.draft_config(imp.mapping, recs, name=imp.filename.rsplit(".", 1)[0]) if imp.source_kind == "file" else None
+def _import_out(imp: OptImport, extra: dict | None = None) -> dict:
+    tabular = imp.source_kind in ("file", "notes")
+    recs = importer.apply_mapping(imp.header, imp.rows, imp.mapping) if tabular else []
+    name = imp.filename.rsplit(".", 1)[0] if imp.source_kind == "file" else imp.filename
+    draft = importer.draft_config(imp.mapping, recs, name=name) if tabular else None
+    out_extra = extra or {}
     return {"id": imp.id, "source_kind": imp.source_kind, "filename": imp.filename, "n_rows": len(imp.rows),
             "header": imp.header, "preview": imp.rows[:8], "mapping": imp.mapping, "draft_config": draft,
-            "row_issues": [{"row": r["row"], "issues": r["issues"]} for r in recs if r["issues"]][:100]}
+            "row_issues": [{"row": r["row"], "issues": r["issues"]} for r in recs if r["issues"]][:100], **out_extra}
 
 
 def _make_import(db, filename: str, data: bytes, file_id: int | None = None) -> dict:
@@ -310,10 +313,44 @@ def _make_import(db, filename: str, data: bytes, file_id: int | None = None) -> 
     return _import_out(imp)
 
 
+@router.get("/note-candidates")
+def note_candidates(db=Depends(get_db)):
+    """‘실험 기록 필드’(조건·결과)가 있는 연구 노트 — 실험 최적화로 보낼 수 있는 노트."""
+    from ..models import Project
+
+    projects = {p.id: p.name for p in db.scalars(select(Project)).all()}
+    out = []
+    for n in db.scalars(select(Note).order_by(Note.note_date.desc(), Note.id.desc())).all():
+        st = n.structured or {}
+        conds = [c for c in st.get("conditions", []) if str(c.get("name", "")).strip()]
+        res = [c for c in st.get("results", []) if str(c.get("name", "")).strip()]
+        if conds or res:
+            out.append({"id": n.id, "title": n.title, "date": str(n.note_date), "project_id": n.project_id,
+                        "project": projects.get(n.project_id, ""), "conditions": [c["name"] for c in conds], "results": [c["name"] for c in res]})
+    return out
+
+
 @router.post("/imports")
 async def create_import(file: UploadFile | None = UploadParam(None), file_id: int | None = Form(None),
-                        campaign_id: int | None = Form(None), db=Depends(get_db)):
-    """원본: 업로드한 CSV/Excel, 연구 노트에 첨부된 파일(file_id), 또는 이 앱의 이전 캠페인(campaign_id)."""
+                        campaign_id: int | None = Form(None), note_ids: str | None = Form(None), db=Depends(get_db)):
+    """원본: 업로드한 CSV/Excel, 연구 노트에 첨부된 파일(file_id), 이 앱의 이전 캠페인(campaign_id),
+    또는 연구 노트들의 ‘실험 기록 필드’(note_ids, 쉼표로 구분 — 빈 설정에서 시작해 변수·결과값을 나눠 준다)."""
+    if note_ids:
+        ids = [int(x) for x in note_ids.split(",") if x.strip().isdigit()]
+        notes = [n for n in (db.get(Note, i) for i in ids) if n is not None]
+        notes = [n for n in notes if (n.structured or {}).get("conditions") or (n.structured or {}).get("results")]
+        if not notes:
+            raise HTTPException(400, "선택한 노트에 ‘실험 기록 필드’(실험 조건·결과 수치)가 없습니다. 노트 편집 화면에서 먼저 입력하세요.")
+        header, rows, meta = importer.notes_table(notes)
+        if len(header) <= 1:
+            raise HTTPException(400, "노트의 실험 기록 필드에 이름이 있는 항목이 없습니다.")
+        title = notes[0].title if len(notes) == 1 else f"{notes[0].title} 외 {len(notes) - 1}개 노트"
+        imp = OptImport(source_kind="notes", filename=title, header=header, rows=[[svc._jsonable(v) for v in r] for r in rows],
+                        mapping=importer.suggest_mapping_notes(header, rows, meta["sections"]))
+        db.add(imp)
+        db.commit()
+        return _import_out(imp, {"notes": [{"id": n.id, "title": n.title, "date": str(n.note_date)} for n in notes],
+                                 "problems": meta["problems"]})
     if campaign_id:
         src = _camp(db, campaign_id)
         imp = OptImport(source_kind="campaign", source_campaign_id=src.id, filename=src.name)

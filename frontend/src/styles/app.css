@@ -353,3 +353,29 @@ hr.sep { border: 0; border-top: 1px solid var(--color-border); margin: 4px 0; wi
 @media (max-width: 720px) { .opt-list { grid-template-columns: minmax(0, 1fr); } .opt-head .opt-progress { width: 100%; } }
 
 .table .tag { white-space: nowrap; }
+
+/* 설정 편집기: 템플릿과 관계없이 같은 칸 크기 */
+.cfg-table { table-layout: fixed; width: 100%; min-width: 760px; }
+.cfg-table.cfg-narrow { min-width: 420px; }
+.cfg-table th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-table td { vertical-align: middle; }
+.cfg-table .input, .cfg-table .select { width: 100%; min-width: 0; box-sizing: border-box; height: 32px; }
+.cfg-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
+.cfg-pair.op { grid-template-columns: 56px minmax(0, 1fr); }
+.cfg-add { align-self: flex-start; }
+.cfg-budget { align-items: end; }
+.cfg-budget .field > span { min-height: 2.7em; display: flex; align-items: flex-end; }
+.cfg-budget .input, .cfg-budget .select { height: 34px; box-sizing: border-box; }
+.opt-choice { align-items: stretch; }
+.opt-choice .choice .btn { width: 100%; justify-content: flex-start; }
+.note-pick { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-s); padding: 6px 8px; background: var(--color-surface); }
+.send-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
+.send-mode { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--color-border-strong); border-radius: var(--radius-m); padding: 10px 12px; cursor: pointer; }
+.send-mode > span { display: flex; flex-direction: column; gap: 2px; }
+.send-mode.on { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.send-mode.disabled { opacity: 0.55; cursor: not-allowed; }
+.send-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.send-notes { border: 1px solid var(--color-border); border-radius: var(--radius-s); padding: 6px 10px; margin: 0; display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+.map-table { table-layout: fixed; width: 100%; min-width: 860px; }
+.map-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.map-table .input, .map-table .select { width: 100%; min-width: 0; box-sizing: border-box; height: 32px; }
