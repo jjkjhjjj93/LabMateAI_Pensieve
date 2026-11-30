@@ -89,7 +89,7 @@ API 키가 하나도 없어도 앱은 동작합니다. LLM이 없으면 요약·
 - **Anthropic (Claude)**: <https://console.anthropic.com> → API Keys → Create Key → `ANTHROPIC_API_KEY`
 - **OpenAI**: <https://platform.openai.com/api-keys> → `OPENAI_API_KEY`
 - **Google Gemini**: <https://aistudio.google.com/apikey> → `GEMINI_API_KEY`
-- **고려대학교 API Gateway** (고려대 구성원): 하나의 키로 GPT·Claude·Gemini·Grok·Solar 등 여러 회사의 모델을 쓰고, 사용량만큼 키를 만든 계정의 고려대 크레딧이 차감됩니다.
+- **(추천) 고려대학교 API Gateway** (고려대 구성원): 하나의 키로 GPT·Claude·Gemini·Grok·Solar 등 여러 회사의 모델을 쓰고, 사용량만큼 키를 만든 계정의 고려대 크레딧이 차감됩니다.
   1. 고려대학교 AI 플랫폼(베이즈)에 로그인 → 왼쪽 아래 **API Gateway** → **API 키 생성**.
   2. 키를 복사해 PENSIEVE **설정 → LLM → 고려대학교 API Gateway** 의 "고려대 API 키"에 넣고, 공급자를 "고려대학교 API Gateway"(또는 자동)로 고른 뒤 저장합니다. 키는 생성 화면에서 한 번만 보이므로 안전한 곳에도 보관하세요.
   3. 모델은 드롭다운에서 고릅니다. 키를 넣고 "↻"를 누르면 내 계정에서 실제로 쓸 수 있는 목록을 불러옵니다.
@@ -100,7 +100,7 @@ API 키가 하나도 없어도 앱은 동작합니다. LLM이 없으면 요약·
   - 참고 문서: <https://docs.factchat.kr/docs/korea-seoul/api-gateway/getting-started/overview>
 
 **모델 선택**: 설정의 각 공급자 모델 칸은 드롭다운입니다. 키가 있으면 공급자에게서 실제 사용 가능한 목록을 받아 오고("↻"로 새로고침), 받지 못하면 기본 목록을 보여줍니다. 목록에 없는 모델은 맨 아래 **직접 입력…** 을 골라 모델 ID를 입력합니다.
-- **로컬 (Ollama)**: <https://ollama.com> 설치 후 `ollama pull llama3.1`. 키가 필요 없고 데이터가 외부로 나가지 않습니다.
+- **로컬 (Ollama)**: <https://ollama.com> 설치 후 `ollama pull llama3.1`. API키가 필요 없고 토큰 비용이 발생하지 않습니다. 또한 **데이터가 외부로 나가지 않습니다.**
 
 외부 LLM 키를 설정 화면에서 저장할 때는 어떤 데이터가 전송되는지 확인 대화상자가 뜹니다. 전송 내역은 설정 > "데이터 프라이버시" 표에 항상 표시됩니다.
 
